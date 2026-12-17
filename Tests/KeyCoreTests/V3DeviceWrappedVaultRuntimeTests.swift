@@ -228,6 +228,9 @@ struct V3DeviceWrappedVaultRuntimeTests {
         #expect(throws: VaultUXServiceError.deviceRevoked) {
             _ = try runtime.read(name: "account/password", allowStale: false)
         }
+        #expect(throws: VaultUXServiceError.deviceRevoked) {
+            try runtime.readForRun(RunEntries(["account/password"]))
+        }
         #expect(inner.readCount == 0)
     }
 
@@ -264,6 +267,9 @@ struct V3DeviceWrappedVaultRuntimeTests {
             allowStale: true
         )
 
+        #expect(throws: VaultUXServiceError.vaultIncomplete) {
+            try runtime.readForRun(RunEntries(["account/password"]))
+        }
         #expect(value.plaintext == "last trusted value")
         #expect(inner.readCount == 1)
     }

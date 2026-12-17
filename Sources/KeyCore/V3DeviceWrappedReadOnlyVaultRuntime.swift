@@ -57,11 +57,11 @@ struct V3DeviceWrappedReadOnlyVaultRuntime:
     }
 
     func readForRun(_ entries: RunEntries) throws -> [String] {
-        let trusted = try authenticatedCheckpoint(reason: "Unlock the vault to run a command.")
-        let values = try entries.resolve { try read(name: $0, trusted: trusted) }
-        try validateAuthority(trusted.checkpoint)
-        _ = try unlockRuntime.loadVaultKey(keyID: trusted.envelope.body.keyID)
-        return values
+        try unlockRuntime.withAuthenticatedReadSession(reason: "Unlock the vault to run a command.") { trusted in
+            let values = try entries.resolve { try read(name: $0, trusted: trusted) }
+            try validateAuthority(trusted.checkpoint)
+            return values
+        }
     }
 
     private func read(name: String, trusted: V3DeviceWrappedTrustedCheckpoint) throws -> VaultReadValue {

@@ -29,6 +29,20 @@ struct V3DeviceWrappedReadOnlyVaultRuntimeTests {
     }
 
     @Test
+    func runCannotContinueUnderANewSessionForTheSameVault() throws {
+        let fixture = try Self.fixture()
+        fixture.source.onEntryRead = { [unlock = fixture.unlockRuntime] in
+            unlock.lock()
+            _ = try? unlock.unlock(reason: "Simulate a separate client unlocking the same vault")
+        }
+        defer { fixture.source.onEntryRead = nil }
+        #expect(throws: V3DeviceWrappedVaultUnlockRuntimeError.locked) {
+            try fixture.runtime.readForRun(RunEntries(["mail/personal"]))
+        }
+        #expect(fixture.identity.unwrapCount == 2)
+    }
+
+    @Test
     func firstReadUnlocksAndLaterReadsReuseOnlyTheMemorySession() throws {
         let fixture = try Self.fixture()
 

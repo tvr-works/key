@@ -781,8 +781,15 @@ public final class KeyServiceHandler {
                         "Running a command requires a device-enrolled vault. Check migration with '\(KeyProductIdentity.currentProcess.cliExecutableName) migrate --check'."
                     )
                 }
-                let values = try vaultReader.readForRun(RunEntries(names))
-                return KeyServiceResponse(exitCode: EXIT_SUCCESS, value: nil, errorMessage: nil, runValues: values)
+                do {
+                    let values = try vaultReader.readForRun(RunEntries(names))
+                    return KeyServiceResponse(exitCode: EXIT_SUCCESS, value: nil, errorMessage: nil, runValues: values)
+                } catch VaultUXServiceError.catchUpContentConflict {
+                    return .failure(
+                        "Resolve the competing vault changes before running a command. See '\(KeyProductIdentity.currentProcess.cliExecutableName) conflict list'.",
+                        code: .contentConflict
+                    )
+                }
             case let .getTOTPSecret(name, allowStale):
                 let value = try readValue(name: name, allowStale: allowStale)
                 guard value.type == .totp else {

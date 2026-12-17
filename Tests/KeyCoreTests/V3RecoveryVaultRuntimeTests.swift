@@ -35,6 +35,31 @@ struct V3RecoveryVaultRuntimeTests {
     }
   }
 
+  @Test func runPassesEncryptedFixtureValuesThroughTheWireFormatToARealCommand() async throws {
+    let result = try await #require(
+      processExitsWith: .success, observing: [\.standardOutputContent, \.standardErrorContent]
+    ) {
+      let f = try Fixture(cold: true)
+      let runtime = f.runtime()
+      let handler = KeyServiceHandler(
+        keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+        mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+        vaultSession: runtime, configuredVaultID: Core.vaultID)
+      let transport = MemoryTransport { request in
+        defer { f.disk.disk.remove() }
+        let decoded = try JSONDecoder().decode(KeyServiceRequest.self, from: JSONEncoder().encode(request))
+        let response = handler.handle(decoded)
+        return try JSONDecoder().decode(KeyServiceResponse.self, from: JSONEncoder().encode(response))
+      }
+      let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+      exit(app.run(arguments: [
+        "run", "--env", "VALUE=fixture/secret", "--", "/bin/sh", "-c", #"printf '%s' "$VALUE""#
+      ]))
+    }
+    #expect(result.standardOutputContent == Array("Software fixture secret e\u{301}\r\n".utf8))
+    #expect(result.standardErrorContent.isEmpty)
+  }
+
   @Test func helperReadsSetupSecretThroughEncryptedRecoveryRuntime() throws {
     let f = try Fixture(cold: true)
     defer { f.disk.disk.remove() }
@@ -186,9 +211,13 @@ struct V3RecoveryVaultRuntimeTests {
     #expect(throws: VaultUXServiceError.catchUpContentConflict) {
       try runtime.read(name: "fixture/secret", allowStale: false)
     }
-    #expect(throws: VaultUXServiceError.catchUpContentConflict) {
-      try runtime.readForRun(RunEntries(["fixture/secret"]))
-    }
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    let refused = handler.handle(.readForRun(names: ["fixture/secret"]))
+    #expect(refused.errorCode == .contentConflict && refused.runValues == nil)
+    #expect(refused.errorMessage?.contains("--allow-stale") == false)
     #expect(try runtime.status().health == .contentConflicted)
     let stale = try runtime.read(name: "fixture/secret", allowStale: true)
     #expect(stale.plaintext == "Software fixture secret e\u{301}\r\n")

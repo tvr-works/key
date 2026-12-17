@@ -141,6 +141,25 @@ final class V3DeviceWrappedVaultUnlockRuntime:
         return try authenticatedCheckpointLocked(reason: reason)
     }
 
+    /// Bind a batch to the session that authenticated its checkpoint. Release
+    /// the lock during file reads so another client can still lock the vault.
+    func withAuthenticatedReadSession<Result>(
+        reason: String,
+        _ read: (V3DeviceWrappedTrustedCheckpoint) throws -> Result
+    ) throws -> Result {
+        let (trusted, ticket) = try unlockLock.withLock {
+            let trusted = try authenticatedCheckpointLocked(reason: reason)
+            return (trusted, session.beginAuthentication())
+        }
+        let result = try read(trusted)
+        do {
+            try session.requireCurrent(ticket)
+        } catch {
+            throw V3DeviceWrappedVaultUnlockRuntimeError.locked
+        }
+        return result
+    }
+
     func withCatchUpSession<Result>(
         _ operation: () throws -> Result
     ) rethrows -> Result {
