@@ -7,7 +7,7 @@ enum CLIHelp {
     static let run = """
     \(KeyProductIdentity.currentProcess.cliExecutableName) run --env API_KEY=app/api -- npm run dev
 
-    Use entry names, never secret values. Requires a device-enrolled vault and regular secrets. Authenticators are excluded.
+    Use saved entry names, never secret values. Only regular secrets in a device-enrolled vault are supported.
 
     Run only trusted commands. The command and its children can read and share the values, even after you lock the vault.
     """

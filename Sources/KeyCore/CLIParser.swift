@@ -162,7 +162,7 @@ private struct KeyArguments: ParsableCommand {
     struct Run: CLIRequest {
         static let configuration = CommandConfiguration(
             commandName: "run", abstract: "Run a command with secrets in its environment.",
-            usage: "\(KeyProductIdentity.currentProcess.cliExecutableName) run --env NAME=entry [--env NAME=entry ...] -- <command> [args ...]",
+            usage: "\(KeyProductIdentity.currentProcess.cliExecutableName) run --env NAME=entry ... -- <command> [args ...]",
             discussion: CLIHelp.run
         )
         @Option(name: .long, help: ArgumentHelp("Map a variable to a saved secret. Repeat as needed.", valueName: "NAME=entry"),

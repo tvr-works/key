@@ -76,7 +76,9 @@ This example starts a development server with two secrets from a device-enrolled
 key run --env DATABASE_URL=app/database --env API_KEY=app/api -- npm run dev
 ```
 
-Each `--env NAME=entry` maps a variable to a saved entry. Use each variable name once. In zsh, press Tab after `NAME=` to complete the entry name. Everything after `--` belongs to the command, including `--help`.
+In `--env API_KEY=app/api`, `API_KEY` is the environment variable your application expects, and `app/api` is the entry in your vault.
+
+Repeat `--env` for each variable. Use each variable name once. In zsh, press Tab after `NAME=` to complete the entry name. Everything after `--` belongs to the command, including `--help`.
 
 Key uses your normal Mac authentication session to read all entries from one verified vault state. Cancellation or a failed read stops the launch. Only regular secrets work. Authenticators, values containing a null byte and `--allow-stale` are unsupported.
 
