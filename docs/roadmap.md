@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated November 12, 2026. Stable is [0.4.1](https://github.com/tvr-works/key/releases/tag/v0.4.1). This file owns the current plan; older design and qualification records describe the work at the time they were written.
+Updated December 17, 2026. Stable is [0.4.1](https://github.com/tvr-works/key/releases/tag/v0.4.1). This file owns the current plan; older design and qualification records describe the work at the time they were written.
 
 ## Next release: configuration cleanup
 
@@ -26,6 +26,10 @@ The required test matrix is in the configuration design. Release qualification m
 The released-source 0.4.1 probe passed the config round trip: the old writer reintroduced `local`, the new writer removed it, both exact config versions remained archived, and the selected vault ID stayed unchanged. The final 146 focused tests, 300-entry migration case, strict build, unsigned Preview bundle/help/Tab checks, script checks, lint and dependency verification passed.
 
 The broad software run was not clean: 31 tests failed around protected-file writes, and two wording assertions needed updating. The final focused run passed those updated assertions. An unchanged released-source test also reproduced a protected-write failure, but later the same native probe and all 31 tests passed on both versions without changing protection options. The condition is intermittent and its cause remains unresolved. Keep that limit visible; require a clean CI run and the scoped release checks before shipping.
+
+## Run a command with selected secrets
+
+The separate `codex/key-run` branch adds [`key run --env NAME=entry -- command`](../README.md#run-a-command-with-secrets-unreleased) for device-enrolled vaults. It uses the existing authenticated session and needs no new vault format or configuration. Only regular secrets are eligible. Release timing is open.
 
 ## Legacy retirement: 0.5 notice, 1.0 cutoff
 
