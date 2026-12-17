@@ -14,6 +14,21 @@ struct V3DeviceWrappedReadOnlyVaultRuntimeTests {
     private static let vaultKey = Data(0 ..< 32)
 
     @Test
+    func runReadsOneVerifiedCheckpointAndRefusesAChangedCheckpoint() throws {
+        let fixture = try Self.fixture()
+        let entries = try RunEntries(["mail/personal", "mail/personal"])
+        #expect(try fixture.runtime.readForRun(entries) == Array(repeating: "correct horse battery staple", count: 2))
+        #expect(fixture.source.entryReadCount == 1)
+        fixture.source.onEntryRead = {
+            fixture.checkpointStore.checkpoint = try! V3ManifestCheckpoint(
+                vaultID: Self.vaultID, envelopeDigest: Data(repeating: 0xA5, count: 32))
+        }
+        #expect(throws: VaultUXServiceError.vaultIncomplete) {
+            try fixture.runtime.readForRun(entries)
+        }
+    }
+
+    @Test
     func firstReadUnlocksAndLaterReadsReuseOnlyTheMemorySession() throws {
         let fixture = try Self.fixture()
 

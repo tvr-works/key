@@ -62,6 +62,7 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
     case setVaultDirectory(path: String)
     case setKeychainMode(KeychainMode)
     case get(name: String, allowStale: Bool)
+    case readForRun(names: [String])
     case getTOTPSecret(name: String, allowStale: Bool)
     case addManual(name: String, secret: String, type: SecretEntryType)
     case editManual(name: String, secret: String, type: SecretEntryType)
@@ -87,7 +88,7 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
             30
         case .vaultStatus, .listConflicts, .showConflict, .share(.devices):
             30
-        case .unlock, .get, .getTOTPSecret, .getConflictValue, .migrationPreflight:
+        case .unlock, .get, .readForRun, .getTOTPSecret, .getConflictValue, .migrationPreflight:
             120
         case .recovery(let request):
             request.maximumDurationSeconds + 30
@@ -117,6 +118,7 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case kind
         case name
+        case names
         case source
         case destination
         case secret
@@ -159,6 +161,7 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
         case setVaultDirectory
         case setKeychainMode
         case get
+        case readForRun
         case getTOTPSecret
         case addManual
         case editManual
@@ -246,6 +249,8 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
                     forKey: .allowStale
                 ) ?? false
             )
+        case .readForRun:
+            self = .readForRun(names: try container.decode([String].self, forKey: .names))
         case .getTOTPSecret:
             self = .getTOTPSecret(
                 name: try container.decode(String.self, forKey: .name),
@@ -346,6 +351,9 @@ public enum KeyServiceRequest: Codable, Equatable, Sendable {
             if allowStale {
                 try container.encode(true, forKey: .allowStale)
             }
+        case let .readForRun(names):
+            try container.encode(Kind.readForRun, forKey: .kind)
+            try container.encode(names, forKey: .names)
         case let .getTOTPSecret(name, allowStale):
             try container.encode(Kind.getTOTPSecret, forKey: .kind)
             try container.encode(name, forKey: .name)
@@ -457,6 +465,7 @@ public enum KeyXPCSecurityPolicy {
 public struct KeyServiceResponse: Codable, Equatable {
     public let exitCode: Int32
     public let value: String?
+    public let runValues: [String]?
     public let errorMessage: String?
     public let errorCode: KeyServiceErrorCode?
     public let helperStatus: KeyHelperStatus?
@@ -475,6 +484,7 @@ public struct KeyServiceResponse: Codable, Equatable {
         exitCode: Int32,
         value: String?,
         errorMessage: String?,
+        runValues: [String]? = nil,
         errorCode: KeyServiceErrorCode? = nil,
         helperStatus: KeyHelperStatus? = nil,
         vaultStatus: VaultStatus? = nil,
@@ -490,6 +500,7 @@ public struct KeyServiceResponse: Codable, Equatable {
     ) {
         self.exitCode = exitCode
         self.value = value
+        self.runValues = runValues
         self.errorMessage = errorMessage
         self.errorCode = errorCode
         self.helperStatus = helperStatus

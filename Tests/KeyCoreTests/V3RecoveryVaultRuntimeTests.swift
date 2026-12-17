@@ -10,6 +10,31 @@ struct V3RecoveryVaultRuntimeTests {
   private typealias Epochs = V3RecoveryCatchUpTestSupport
   private typealias Core = V3RecoveryRegistrationTestSupport
 
+  @Test func runReadsAllSecretsTogetherOrReturnsNoValues() throws {
+    let f = try Fixture(cold: true)
+    defer { f.disk.disk.remove() }
+    let runtime = f.runtime()
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    try f.owner.perform(.addEntry) { scope in
+      try runtime.add(
+        name: "local/new", secret: "second\n", type: .secret, operationID: scope.operationID)
+    }
+    runtime.lock()
+    let before = f.owner.calls.value
+    let reply = handler.handle(.readForRun(names: ["local/new", "fixture/secret", "local/new"]))
+    #expect(reply.runValues == ["second\n", "Software fixture secret e\u{301}\r\n", "second\n"])
+    #expect(reply.exitCode == 0 && reply.value == nil)
+    #expect(f.owner.calls.value == before + 1)
+    for invalid in ["fixture/totp", "missing", "../invalid"] {
+      let failed = handler.handle(.readForRun(names: ["local/new", invalid]))
+      #expect(failed.exitCode != 0 && failed.runValues == nil && failed.value == nil)
+      #expect(failed.errorMessage?.contains("second\n") == false)
+    }
+  }
+
   @Test func helperReadsSetupSecretThroughEncryptedRecoveryRuntime() throws {
     let f = try Fixture(cold: true)
     defer { f.disk.disk.remove() }
@@ -160,6 +185,9 @@ struct V3RecoveryVaultRuntimeTests {
     let runtime = f.runtime()
     #expect(throws: VaultUXServiceError.catchUpContentConflict) {
       try runtime.read(name: "fixture/secret", allowStale: false)
+    }
+    #expect(throws: VaultUXServiceError.catchUpContentConflict) {
+      try runtime.readForRun(RunEntries(["fixture/secret"]))
     }
     #expect(try runtime.status().health == .contentConflicted)
     let stale = try runtime.read(name: "fixture/secret", allowStale: true)

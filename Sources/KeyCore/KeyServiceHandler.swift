@@ -775,6 +775,14 @@ public final class KeyServiceHandler {
             case let .get(name, allowStale):
                 let value = try readValue(name: name, allowStale: allowStale)
                 return .success(try renderValue(for: value.type, decryptedValue: value.plaintext))
+            case let .readForRun(names):
+                guard let vaultReader else {
+                    throw AppError.operationRefused(
+                        "Running a command requires a device-enrolled vault. Check migration with '\(KeyProductIdentity.currentProcess.cliExecutableName) migrate --check'."
+                    )
+                }
+                let values = try vaultReader.readForRun(RunEntries(names))
+                return KeyServiceResponse(exitCode: EXIT_SUCCESS, value: nil, errorMessage: nil, runValues: values)
             case let .getTOTPSecret(name, allowStale):
                 let value = try readValue(name: name, allowStale: allowStale)
                 guard value.type == .totp else {

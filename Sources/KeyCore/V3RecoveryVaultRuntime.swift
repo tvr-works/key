@@ -76,6 +76,13 @@ struct V3RecoveryVaultRuntime:
     }
   }
 
+  func readForRun(_ entries: RunEntries) throws -> [String] {
+    try withRead { prepared, _ in
+      try requireCurrent(prepared, allowStale: false)
+      return try entries.resolve { try reader.read(name: $0, context: prepared.context) }
+    }
+  }
+
   func read(name: String, allowStale: Bool) throws -> VaultReadValue {
     let name = try normalizedV3EntryName(name)
     return try withRead(allowStale: allowStale) { prepared, _ in

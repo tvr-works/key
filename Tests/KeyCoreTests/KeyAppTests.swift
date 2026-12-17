@@ -1289,6 +1289,29 @@ struct KeyCLIApplicationTests {
 
 struct KeyServiceHandlerTests {
     @Test
+    func runRefusesLegacyWithoutLoadingAKey() {
+        let keys = MemoryVaultKeyStore()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let handler = KeyServiceHandler(keyStore: keys, entryStore: EntryStore(rootURL: root))
+        let response = handler.handle(.readForRun(names: ["fixture"]))
+        #expect(response.errorCode == .operationRefused && response.runValues == nil)
+        #expect(response.errorMessage?.contains("migrate --check") == true)
+        #expect(keys.loadCount == 0 && keys.storeCount == 0)
+    }
+
+    @Test
+    func runRefusesEmptyBatchesAndUnrepresentableValues() throws {
+        #expect(throws: AppError.self) { try RunEntries([]) }
+        let entries = try RunEntries(["one", "two"])
+        for invalid in ["a\0b", String(repeating: "x", count: sysconf(_SC_ARG_MAX))] {
+            #expect(throws: AppError.self) {
+                try entries.resolve { .init(type: .secret, plaintext: $0 == "one" ? "first" : invalid) }
+            }
+        }
+    }
+
+    @Test
     func vaultStatusReportsCurrentVersion2StateWithoutLoadingTheKey() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

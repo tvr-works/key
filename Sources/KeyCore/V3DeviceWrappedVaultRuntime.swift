@@ -93,6 +93,13 @@ struct V3DeviceWrappedVaultRuntime:
         }
     }
 
+    func readForRun(_ entries: RunEntries) throws -> [String] {
+        try translatingUnlockErrors {
+            try requireCaughtUp()
+            return try runtime.readForRun(entries)
+        }
+    }
+
     func read(
         name: String,
         allowStale: Bool
