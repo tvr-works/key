@@ -68,12 +68,18 @@ struct V3RecoveryVaultRuntimeTests {
         return try JSONDecoder().decode(KeyServiceResponse.self, from: JSONEncoder().encode(response))
       }
       let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+      // Swift Testing 6.3.1 leaves its opening marker on an empty stream after exec.
+      // Require exactly the child's output so any stderr from Key still fails the test.
+      let script = #"""
+      printf '%s' "$VALUE"
+      printf 'child stderr' >&2
+      """#
       exit(app.run(arguments: [
-        "run", "--env", "VALUE=fixture/secret", "--", "/bin/sh", "-c", #"printf '%s' "$VALUE""#
+        "run", "--env", "VALUE=fixture/secret", "--", "/bin/sh", "-c", script
       ]))
     }
     #expect(result.standardOutputContent == Array("Software fixture secret e\u{301}\r\n".utf8))
-    #expect(result.standardErrorContent.isEmpty)
+    #expect(result.standardErrorContent == Array("child stderr".utf8))
   }
 
   @Test func helperReadsSetupSecretThroughEncryptedRecoveryRuntime() throws {
