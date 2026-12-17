@@ -8,20 +8,36 @@ Apple-side identifiers, profiles, and notarization prerequisites are documented 
 
 - [apple-setup.md](apple-setup.md)
 
-## 0.5.0 configuration and CLI cleanup (unreleased)
+## 0.5.0
 
-Device-enrolled vault settings now save only the folder and managed vault ID. A save that removes the old Keychain-mode field first keeps an exact private copy under `legacy-configs` beside the config file. Existing configs are not rewritten by reads, app startup or installing an update. The copies retain the original local/iCloud choice and extra fields; they do not contain the vault's entries or recover later changes. See [configuration cleanup](../README.md#configuration-cleanup-unreleased) for the location, privacy and failure guidance.
+Build 42 brings together [simpler vault settings](https://github.com/tvr-works/key/pull/99) and [`key run`](https://github.com/tvr-works/key/pull/100). You can upgrade without moving your vault, repeating setup or registering recovery keys again.
 
-Two deprecated CLI behaviors change in this candidate:
+### Run a command with secrets
 
-- `config get keychain-mode` refuses for a device-enrolled vault, with a nonzero exit, empty stdout and an explanation on stderr. Legacy vaults keep their setting.
-- `--totp` is removed. Use `--totp-secret` consistently on add, edit, get and copy. The rejected option points to that spelling without contacting the helper. Ordinary get/copy still return the current one-time code.
+```sh
+key run --env API_KEY=app/api -- npm run dev
+```
 
-Config saves preserve observed filesystem/selection changes and refuse unsafe or changed retained copies. A failure after publication tells the user to inspect the saved settings instead of claiming no change occurred. Interrupted recovery remains resumable with the exact restore config written by 0.4.1; resuming does not rewrite that selected file or accept unrelated configurations.
+Key reads `app/api` and passes its value to the command as `API_KEY`. Repeat `--env` for more variables. If you cancel Mac authentication or any entry is unavailable, the command won’t start. This works with regular secrets in a device-enrolled vault.
 
-The shared `tvr-works-notary` profile replaces the project-specific release-tool default. Stable recovery guidance and historical architecture records now distinguish released behavior from earlier plans. No automatic vault migration, legacy write cutoff, hardware-key change or test-data deletion is included. The [roadmap](roadmap.md) owns the remaining path to 1.0. This candidate is local and unshipped; verification limits and remaining release gates must be reviewed before publication.
+Use [`key run`](../README.md#run-a-command-with-secrets) only with trusted commands and scripts in trusted directories. The command and its children can read or log the values. Locking Key cannot take them back.
 
-0.5 announces that normal legacy vault operations will end at 1.0. Legacy reads and writes remain supported until then; there is no intermediate read-only release. 1.0 will retain an explicit migration path, including for users upgrading directly from older versions. The standalone importer still needs implementation and qualification before normal legacy operations can be removed.
+### Before upgrading
+
+Key saves only the folder and vault ID for device-enrolled vaults. Installing the update leaves your settings untouched. The next save that removes `keychain_mode` first preserves the original file under [`legacy-configs`](../README.md#configuration-cleanup). Keep those copies private. They preserve settings and cannot restore vault entries.
+
+Check scripts for two changes in 0.5.0.
+
+- Remove calls to `key config get keychain-mode` for device-enrolled vaults. The command now exits with an error and leaves stdout empty. It still works for legacy vaults.
+- Replace `--totp` with `--totp-secret` on `add` and `edit`. Ordinary `get` and `copy` still return the current one-time code.
+
+Normal legacy vault reads and writes remain available until 1.0. Key will keep an explicit migration path for users upgrading directly from older releases.
+
+### Compatibility and maintenance
+
+If saving settings is interrupted, run `key config list` before retrying. Key refuses to overwrite a changed selection or a damaged retained copy. Recovery interrupted on 0.4.1 can still resume with the original, unchanged restore config.
+
+The release tools now default to the shared `tvr-works-notary` profile. The [roadmap](roadmap.md) tracks the remaining work for 1.0.
 
 Terminal inspection now names the 1.0 cutoff without adding warnings to secret output, JSON or piped output. Migration help and completion explain that recovery after losing every enrolled Mac requires a hardware key registered beforehand and the complete encrypted vault; migration does not register a recovery key. The migration loader can request only an existing source key, and its production adapter always disables key creation.
 

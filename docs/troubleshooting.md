@@ -34,8 +34,8 @@ A Mac that still has access can invite this one again; see `key share --help` or
 
 If no enrolled Mac is available, recovery requires a hardware key registered before access was lost and the encrypted vault files. See the [recovery guide](recovery-user-guide.md). The vault folder alone cannot restore access; there is no password or support override.
 
-## Configuration save could not be confirmed (unreleased cleanup)
+## Configuration save could not be confirmed (0.5.0)
 
 Run `key config list` to check which folder is currently selected. Keep the config file and any copies under `legacy-configs` beside it. Key preserves an older config before removing its obsolete Keychain-mode field; an unsafe, changed or oversized copy blocks that cleanup. Do not delete saved records or reinitialize the vault to bypass the error.
 
-If the error says the original could not be preserved, Key did not replace the active config. Other save errors can occur after publication, so check the saved settings before retrying. The retained copies contain configuration only; they cannot restore current vault contents. See [configuration cleanup](../README.md#configuration-cleanup-unreleased) for their location and limits.
+If the error says the original could not be preserved, Key did not replace the active config. Other save errors can occur after publication, so check the saved settings before retrying. The retained copies contain configuration only; they cannot restore current vault contents. See [configuration cleanup](../README.md#configuration-cleanup) for their location and limits.

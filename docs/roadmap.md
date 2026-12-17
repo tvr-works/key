@@ -1,10 +1,10 @@
 # Roadmap
 
-Updated December 17, 2026. Stable is [0.4.1](https://github.com/tvr-works/key/releases/tag/v0.4.1). This file owns the current plan; older design and qualification records describe the work at the time they were written.
+Updated December 17, 2026. See the [latest Stable release](https://github.com/tvr-works/key/releases/latest) for the published version and the [release notes](release.md#050) for 0.5.0 upgrade guidance.
 
-## Next release: configuration cleanup
+## 0.5.0 scope
 
-Working target: 0.5.0, because this changes deprecated CLI behavior. The configuration and cleanup work below is implemented locally on `codex/maintenance-cleanup` and remains unreleased. This release will announce retirement of normal legacy vault operations at 1.0; legacy reads and writes remain supported throughout 0.5. Keep the implementation, tests, release notes and repository cleanup in one PR.
+The 0.5.0 candidate combines [configuration cleanup](https://github.com/tvr-works/key/pull/99) and [running commands with selected secrets](https://github.com/tvr-works/key/pull/100). Both changes passed PR verification and merged into `main`. Legacy vault reads and writes remain available until 1.0.
 
 For a device-enrolled vault, the saved configuration should contain only its folder and vault ID. A local/iCloud Keychain choice does not control that vault's security or file syncing. The [configuration design](config-simplification-design.md#cfg-802-shorter-v3-file-with-a-bounded-legacy-path) specifies how to remove the leftover field without losing the old configuration needed to inspect retained legacy data.
 
@@ -19,21 +19,21 @@ For a device-enrolled vault, the saved configuration should contain only its fol
 
 Installing this release must not migrate a vault, change a recovery registration, administer a hardware key, or delete retained files. Older vaults remain readable and writable. No new persistent service, sync setting, vault format or recovery ceremony is needed.
 
-Local commits cover configuration preservation, helper/CLI integration, compatibility tests and release documentation. Verification uses temporary homes and synthetic entries. Signed checks, if needed, use a separate disposable Preview installation. Do not use the owner's real vault or physical keys to qualify this change.
+The release checks use temporary homes and synthetic entries. Use an isolated Preview build to verify that a saved selection survives helper restart and that `key run` works after reopening it. Keep the real vault and hardware keys out of this test.
 
 The required test matrix is in the configuration design. Release qualification must cover the shorter file, an already-migrated config retaining `icloud`, the old-writer round trip, failures before and after config publication, helper invalidation, and unchanged source entries. Run the usual PR checks and the migration-scale gate because migration selection changes. Choose live checks only for behavior that software tests cannot establish, particularly signed helper restart and reopening the saved selection.
 
 The released-source 0.4.1 probe passed the config round trip: the old writer reintroduced `local`, the new writer removed it, both exact config versions remained archived, and the selected vault ID stayed unchanged. The final 146 focused tests, 300-entry migration case, strict build, unsigned Preview bundle/help/Tab checks, script checks, lint and dependency verification passed.
 
-The broad software run was not clean: 31 tests failed around protected-file writes, and two wording assertions needed updating. The final focused run passed those updated assertions. An unchanged released-source test also reproduced a protected-write failure, but later the same native probe and all 31 tests passed on both versions without changing protection options. The condition is intermittent and its cause remains unresolved. Keep that limit visible; require a clean CI run and the scoped release checks before shipping.
+An earlier local run had 31 intermittent protected-file write failures. One also reproduced on unchanged 0.4.1 source. Later runs passed all 31 on both versions without changing protection settings. The cause remains unknown. Both merged PRs passed CI, including the corrected wording checks.
 
 ## Run a command with selected secrets
 
-The separate `codex/key-run` branch adds [`key run --env NAME=entry -- command`](../README.md#run-a-command-with-secrets-unreleased) for device-enrolled vaults. It uses the existing authenticated session and needs no new vault format or configuration. Only regular secrets are eligible. Release timing is open.
+In 0.5.0, [`key run --env NAME=entry -- command`](../README.md#run-a-command-with-secrets) passes regular secrets from a device-enrolled vault to a trusted command. It reuses the existing Mac authentication session and requires no new vault format or settings.
 
 On December 17, 2026, a development-signed Preview build of `81ee4f1` passed a live test on the Mac mini with a fresh disposable vault. The bundled CLI and helper passed two secrets through a single authenticated request. The command received the exact multiline value, repeated mappings, inherited and overridden variables, literal arguments and working directory. Its child inherited the values and the CLI preserved exit status 37. A second launch reused the session and read standard input. A missing entry, an authenticator and cancelled Mac approval each prevented launch with empty stdout. Cancellation returned exit code 7 and described the vault as locked without mentioning cancellation. The test ended with the vault locked and the helper stopped.
 
-Follow-up software tests distinguish interrupted Mac authentication from a locked session for vaults with and without hardware recovery. The CLI now reports “Mac authentication was cancelled or couldn't finish.” Both cases retain exit code 7 and prevent launch. The signed test above predates the wording change.
+Follow-up software tests distinguish interrupted Mac approval from a locked session. Both prevent launch and return exit code 7. The final implementation also checks for command changes during approval. The signed test above predates these changes.
 
 ## Legacy retirement: 0.5 notice, 1.0 cutoff
 
