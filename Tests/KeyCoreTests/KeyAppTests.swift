@@ -4,6 +4,110 @@ import Testing
 
 struct KeyCLIApplicationTests {
     @Test
+    func runReplacesTheCLIWithTheRequestedProcess() async throws {
+        let result = try await #require(
+            processExitsWith: .exitCode(37), observing: [\.standardOutputContent, \.standardErrorContent]
+        ) {
+            // Only this throwaway exit-test process gets the synthetic environment and stdin.
+            setenv("PATH", "/bin:/usr/bin", 1)
+            setenv("KEY_TEST_INHERITED", "untouched", 1)
+            setenv("KEY_TEST_VALUE", "old", 1)
+            let input = Pipe()
+            input.fileHandleForWriting.write(Data("input\n".utf8))
+            try input.fileHandleForWriting.close()
+            guard dup2(input.fileHandleForReading.fileDescriptor, STDIN_FILENO) == STDIN_FILENO else { exit(80) }
+            let transport = MemoryTransport { request in
+                guard request == .readForRun(names: ["app/db", "app/multiline", "app/path"]) else { exit(81) }
+                return KeyServiceResponse(exitCode: 0, value: nil, errorMessage: nil,
+                                          runValues: ["new", " a=b\n$HOME 'e\u{301}'\n", "/no/commands"])
+            }
+            let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+            let script = #"""
+            IFS= read -r line || exit 82
+            [ "$$" = "$1" ] && [ "$PWD" = "$2" ] && [ "$line" = input ] || exit 83
+            [ "$KEY_TEST_INHERITED" = untouched ] && [ "$PATH" = /no/commands ] || exit 84
+            [ "$#" = 6 ] && [ "$3" = --help ] && [ "$4" = '' ] && [ "$5" = 'a b' ] && [ "$6" = '$HOME' ] || exit 85
+            /bin/sh -c 'printf "%s|%s" "$KEY_TEST_VALUE" "$KEY_TEST_SECOND"'
+            printf 'child stderr' >&2
+            exit 37
+            """#
+            exit(app.run(arguments: [
+                "run", "--env", "KEY_TEST_VALUE=app/db", "--env", "KEY_TEST_SECOND=app/multiline",
+                "--env", "PATH=app/path", "--", "sh", "-c", script, "child", String(getpid()),
+                FileManager.default.currentDirectoryPath, "--help", "", "a b", "$HOME"
+            ]))
+        }
+        #expect(result.standardOutputContent == Array("new| a=b\n$HOME 'e\u{301}'\n".utf8))
+        #expect(result.standardErrorContent == Array("child stderr".utf8))
+    }
+
+    @Test
+    func runPreservesInterruptSignal() async {
+        await #expect(processExitsWith: .signal(SIGINT)) {
+            // The Swift Testing subprocess starts with SIGINT blocked. Match
+            // a foreground terminal before exercising the real exec boundary.
+            var mask = sigset_t()
+            sigemptyset(&mask)
+            sigaddset(&mask, SIGINT)
+            signal(SIGINT, SIG_DFL)
+            guard pthread_sigmask(SIG_UNBLOCK, &mask, nil) == 0 else { exit(91) }
+            let transport = MemoryTransport { _ in
+                KeyServiceResponse(exitCode: 0, value: nil, errorMessage: nil, runValues: ["test"])
+            }
+            let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+            exit(app.run(arguments: ["run", "--env", "A=one", "--", "/bin/sh", "-c", "kill -INT $$"]))
+        }
+    }
+
+    @Test
+    func runNeverLaunchesOnCancellationOrIncompleteReply() async throws {
+        let result = try await #require(
+            processExitsWith: .success, observing: [\.standardOutputContent, \.standardErrorContent]
+        ) {
+            let cases: [(KeyServiceResponse, Int32)] = [
+                (.failure(AppError.authFailed("Cancelled")), KeyExitCode.authenticationFailure.rawValue),
+                (.success("unexpected plaintext"), KeyExitCode.failure.rawValue),
+                (.init(exitCode: 0, value: nil, errorMessage: nil, runValues: ["partial"]), KeyExitCode.failure.rawValue),
+                (.init(exitCode: 0, value: nil, errorMessage: nil, runValues: ["first", "a\0b"]), KeyExitCode.failure.rawValue)
+            ]
+            for (reply, expected) in cases {
+                let transport = MemoryTransport { _ in reply }
+                let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+                let code = app.run(arguments: [
+                    "run", "--env", "A=one", "--env", "B=two", "--", "/bin/sh", "-c", "exit 89"
+                ])
+                guard code == expected, transport.requests == [.readForRun(names: ["one", "two"])] else { exit(90) }
+            }
+        }
+        #expect(result.standardOutputContent.isEmpty)
+        let errors = String(decoding: result.standardErrorContent, as: UTF8.self)
+        #expect(errors.contains("Cancelled"))
+        #expect(!errors.contains("plaintext") && !errors.contains("partial") && !errors.contains("first"))
+    }
+
+    @Test
+    func runChecksCommandBeforeReadingSecretsAndReportsLaunchFailure() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("no interpreter")
+        let transport = MemoryTransport { _ in
+            KeyServiceResponse(exitCode: 0, value: nil, errorMessage: nil, runValues: ["fixture-value"])
+        }
+        let io = MemoryIO(stdinIsTTY: false)
+        let app = KeyCLIApplication(transport: transport, io: io, clipboard: MemoryClipboard())
+        let args = ["run", "--env", "EXAMPLE=one", "--", file.path]
+        #expect(app.run(arguments: args) == 127)
+        try Data("no executable format".utf8).write(to: file)
+        #expect(app.run(arguments: args) == 126)
+        #expect(transport.requests.isEmpty)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+        #expect(app.run(arguments: args) == 126)
+        #expect(transport.requests == [.readForRun(names: ["one"])])
+        #expect(io.stdout.isEmpty && !io.stderr.contains("fixture-value"))
+    }
+
+    @Test
     func authenticatorCommandsPreserveDefaultCodesWhileExportingSetupSecret() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

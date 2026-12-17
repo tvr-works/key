@@ -223,6 +223,7 @@
 		A15F350B2230881FFC292742 /* libKeyCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 395A88A800D635A7EF9FE33F /* libKeyCore.a */; };
 		AC467D3A21454DE3CB9394E3 /* Command.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3251E5B71729E191F7889A /* Command.swift */; };
 		B4BE69F25B811392D2FBBE3C /* KeyCLIApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E86CB92C583D90F5DEF67D4 /* KeyCLIApplication.swift */; };
+		09B78400D5AF4F0798A15D12 /* RunExecutable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C0EF0DBD25C4F27BFE88D26 /* RunExecutable.swift */; };
 		B611695A8D40D95DE0EF69BD /* CLIParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF28C31FF780A4FCCB3294D7 /* CLIParser.swift */; };
 		3A018DC5CEB04729B7533701 /* CLIHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A018DC5CEB04729B7533702 /* CLIHelp.swift */; };
 		BCE7D9A786F2E2489DE3ACCB /* SystemClipboardWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E827F7A4531EEAF53BCF3AA5 /* SystemClipboardWriter.swift */; };
@@ -363,6 +364,7 @@
 		395A88A800D635A7EF9FE33F /* libKeyCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libKeyCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BA14FD6F79F2CBF3291CEE5 /* Key Agent.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Key Agent.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E86CB92C583D90F5DEF67D4 /* KeyCLIApplication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCLIApplication.swift; sourceTree = "<group>"; };
+		3C0EF0DBD25C4F27BFE88D26 /* RunExecutable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunExecutable.swift; sourceTree = "<group>"; };
 		4E30B55D83074B50959E72C6 /* SessionVaultKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionVaultKeyStore.swift; sourceTree = "<group>"; };
 		55257994DEF9CC6144A32E16 /* KeyServiceProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyServiceProtocol.swift; sourceTree = "<group>"; };
 		5545BFD05D0DBC600CFCEDA7 /* KeyUtilityApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyUtilityApp.swift; sourceTree = "<group>"; };
@@ -549,6 +551,7 @@
 				855E71C8AF61988A885402D9 /* InputOutput.swift */,
 				89D0AC29AD8740A9B3D2B6E6 /* KeyDashboardSupport.swift */,
 				4E86CB92C583D90F5DEF67D4 /* KeyCLIApplication.swift */,
+				3C0EF0DBD25C4F27BFE88D26 /* RunExecutable.swift */,
 				9E2ADEBF64DA8CE4DCDEF252 /* KeyServiceHandler.swift */,
 				55257994DEF9CC6144A32E16 /* KeyServiceProtocol.swift */,
 				0999C71A91147E5F052667EC /* KeyXPCClientTransport.swift */,
@@ -1066,6 +1069,7 @@
 				2FF48E342F108FF694BDB515 /* InputOutput.swift in Sources */,
 				8D9C2B13AA1B4A669F62CB2A /* KeyDashboardSupport.swift in Sources */,
 				B4BE69F25B811392D2FBBE3C /* KeyCLIApplication.swift in Sources */,
+				09B78400D5AF4F0798A15D12 /* RunExecutable.swift in Sources */,
 				851434753ACA4A4ED0733FEB /* KeyServiceHandler.swift in Sources */,
 				545DE475C8F5F883DB08A529 /* KeyServiceProtocol.swift in Sources */,
 				8B2342C883974B121AB07C37 /* KeyXPCClientTransport.swift in Sources */,

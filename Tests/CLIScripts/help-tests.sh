@@ -9,7 +9,7 @@ scratch="$(mktemp -d "${TMPDIR:-/tmp}/key-help-tests.XXXXXX")"
 trap 'rm -f -- "$scratch/stdout" "$scratch/stderr"; rmdir "$scratch"' EXIT
 
 topics=(
-  '' init share config migrate status conflict get copy add edit duplicate
+  '' init share config migrate status conflict get copy run add edit duplicate
   rename remove unlock lock list version
   'config get' 'config set' 'config list'
   'conflict list' 'conflict show' 'conflict get' 'conflict copy' 'conflict resolve'
@@ -30,7 +30,7 @@ for columns in 0 20 40 60 80 120 invalid; do
     # Product names must be correct before wrapping, including nested usage.
     grep -q "^USAGE: ${command_name}\( \|$\)" "$scratch/stdout"
     if [[ "$command_name" == key-preview ]]; then
-      ! grep -Eq '(^|[[:space:]`])key (init|help|recovery|share|status|lock|config|migrate|conflict|add|edit|get|copy|list|<command>)' "$scratch/stdout"
+      ! grep -Eq '(^|[[:space:]`])key (init|help|recovery|share|status|lock|config|migrate|conflict|add|edit|get|copy|run|list|<command>)' "$scratch/stdout"
     fi
     LC_ALL=C awk '
       /[[:cntrl:]]/ { exit 1 }

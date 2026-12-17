@@ -2,6 +2,34 @@ import Testing
 @testable import KeyCore
 
 struct CLIParserTests {
+    @Test
+    func runKeepsMappingOrderAndPassesEverythingAfterTerminatorLiterally() throws {
+        let child = ["tool", "--help", "--env", "A=b", "--", "", "a b", "$HOME", "*", "個人"]
+        let input = ["run", "--env", "_X2=app/a=b", "--env=api=cafe\u{301}/a b", "--"] + child
+        #expect(try CLIParser.parse(arguments: input) == .run(environment: [
+            .init(variable: "_X2", entry: "app/a=b"), .init(variable: "api", entry: "café/a b")
+        ], arguments: child))
+        #expect(try CLIParser.parse(arguments: ["run", "--help"]) == .help(text: CLIParser.helpText(for: "run")!))
+    }
+
+    @Test(arguments: [
+        ["--", "tool"], ["--env", "A=a"], ["--env", "A=a", "--"],
+        ["--env", "A=a", "tool"], ["--env", "A=a", "--", ""],
+        ["--env", "A=a", "--env", "A=b", "--", "tool"],
+        ["--env", "A=a", "--allow-stale", "--", "tool"],
+        ["--env", "A=a", "stray", "--", "tool"]
+    ])
+    func runRequiresMappingsAndAnExplicitCommandBoundary(input: [String]) {
+        #expect(throws: AppError.self) { try CLIParser.parse(arguments: ["run"] + input) }
+    }
+
+    @Test(arguments: ["A", "A=", "=a", "a-b=x", "9A=x", "Ａ=a", "a b=c", "A=../bad", "A=/x", "A=x\n"])
+    func runRejectsInvalidVariableAndEntryNames(mapping: String) {
+        #expect(throws: AppError.self) {
+            try CLIParser.parse(arguments: ["run", "--env", mapping, "--", "tool"])
+        }
+    }
+
     @Test(arguments: ["get", "copy"], [false, true])
     func parsesSetupSecretReads(operation: String, stale: Bool) throws {
         let flags = ["--totp-secret"] + (stale ? ["--allow-stale"] : [])

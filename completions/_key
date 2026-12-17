@@ -55,6 +55,7 @@ _key() {
             'edit:Replace a saved secret or authenticator setup secret.'
             'get:Print a secret or current one-time code.'
             'copy:Copy a secret or current one-time code to the clipboard.'
+            'run:Run a command with secrets in its environment.'
             'list:List saved entry names.'
             'duplicate:Copy an entry under another name.'
             'rename:Change an entry'\''s name.'
@@ -73,7 +74,7 @@ _key() {
         ;;
     arg)
         case "${words[1]}" in
-        init|share|add|edit|get|copy|list|duplicate|rename|remove|status|conflict|config|migrate|recovery|unlock|lock|version|help)
+        init|share|add|edit|get|copy|run|list|duplicate|rename|remove|status|conflict|config|migrate|recovery|unlock|lock|version|help)
             "_key_${words[1]}" && ret=0
             ;;
         esac
@@ -281,6 +282,18 @@ _key_copy() {
         ':name:{__key_custom_complete ---completion copy -- positional@0 "${current_word_index}" "$(__key_cursor_index_in_current_word)"}'
         '--totp-secret[Return the Base32 setup secret instead of a one-time code.]'
         '--allow-stale[Read the last complete version verified on this Mac, even if out of date.]'
+        '(-h --help)'{-h,--help}'[Show help information.]'
+    )
+    _arguments -w -s -S : "${arg_specs[@]}" && ret=0
+
+    return "${ret}"
+}
+
+_key_run() {
+    local -i ret=1
+    local -ar arg_specs=(
+        '*--env[Map a variable to a saved secret. Repeat as needed.]:NAME=entry:'
+        '*:command:'
         '(-h --help)'{-h,--help}'[Show help information.]'
     )
     _arguments -w -s -S : "${arg_specs[@]}" && ret=0
