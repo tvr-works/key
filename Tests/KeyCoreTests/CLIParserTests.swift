@@ -4,7 +4,7 @@ import Testing
 struct CLIParserTests {
     @Test
     func runKeepsMappingOrderAndPassesEverythingAfterTerminatorLiterally() throws {
-        let child = ["tool", "--help", "--env", "A=b", "--", "", "a b", "$HOME", "*", "個人"]
+        let child = ["tool", "--help", "--env", "A=b", "--generate-completion-script", "zsh", "--", "", "a b", "$HOME", "*", "個人"]
         let input = ["run", "--env", "_X2=app/a=b", "--env=api=cafe\u{301}/a b", "--"] + child
         #expect(try CLIParser.parse(arguments: input) == .run(environment: [
             .init(variable: "_X2", entry: "app/a=b"), .init(variable: "api", entry: "café/a b")

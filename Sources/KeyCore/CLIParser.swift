@@ -166,7 +166,7 @@ private struct KeyArguments: ParsableCommand {
             discussion: CLIHelp.run
         )
         @Option(name: .long, help: ArgumentHelp("Map a variable to a saved secret. Repeat as needed.", valueName: "NAME=entry"),
-                transform: parseRunMapping)
+                completion: CLIEntryCompletion.runMapping, transform: parseRunMapping)
         var env: [RunMapping]
         @Argument(parsing: .postTerminator, help: ArgumentHelp("The command and its arguments after --.", valueName: "command"))
         var arguments: [String] = []
@@ -758,7 +758,7 @@ private func parseRunMapping(_ input: String) throws -> RunMapping {
     }
     let variable = String(input.unicodeScalars[..<separator])
     let entry = String(input.unicodeScalars[input.unicodeScalars.index(after: separator)...])
-    guard variable.wholeMatch(of: /[A-Za-z_][A-Za-z0-9_]*/) != nil else {
+    guard RunMapping.isValidVariable(variable) else {
         throw ValidationError("Use letters A-Z or a-z, digits and underscores. Start with a letter or underscore.")
     }
     guard let name = try? normalizedV3EntryName(entry) else {

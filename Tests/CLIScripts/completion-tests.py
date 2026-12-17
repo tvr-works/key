@@ -97,6 +97,9 @@ def main():
         try:
             checks = {
                 f'{command} ge': [command, 'get'],
+                f'{command} ru': [command, 'run'],
+                f'{command} run --env APP_TOKEN=work/a': [command, 'run', '--env', 'APP_TOKEN=work/a b'],
+                f'{command} run --env A=first --env B=work/col': [command, 'run', '--env', 'A=first', '--env', 'B=work/colon:name'],
                 f'{command} reco': [command, 'recovery'],
                 f'{command} get --totp-s': [command, 'get', '--totp-secret'],
                 f'{command} get work/a': [command, 'get', 'work/a b'],

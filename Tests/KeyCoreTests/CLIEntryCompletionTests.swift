@@ -11,6 +11,8 @@ struct CLIEntryCompletionTests {
         let manifest = try V3RecoveryRegistrationTestSupport.Fixture().parent.canonicalBytes
         try manifest.write(to: fixture.cache)
         #expect(fixture.suggestions() == ["fixture/secret", "fixture/totp"])
+        #expect(CLIEntryCompletion.suggestions(configStore: fixture.store, includeFolders: false,
+                                               regularSecretsOnly: true) == ["fixture/secret"])
         #expect(fixture.suggestions(folders: true) == ["fixture/", "fixture/secret", "fixture/totp"])
         // Neither the configured provider directory nor any helper is needed.
         #expect(!FileManager.default.fileExists(atPath: fixture.vault.path))
@@ -93,6 +95,8 @@ struct CLIEntryCompletionTests {
         try Data("not a valid encrypted record; names do not require its contents".utf8)
             .write(to: folder.appendingPathComponent("entry.secret"))
         #expect(fixture.suggestions() == ["example/entry"])
+        #expect(CLIEntryCompletion.suggestions(configStore: fixture.store, includeFolders: false,
+                                               regularSecretsOnly: true).isEmpty)
         #expect(fixture.suggestions(folders: true) == ["example/", "example/entry"])
     }
 

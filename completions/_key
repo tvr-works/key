@@ -292,7 +292,7 @@ _key_copy() {
 _key_run() {
     local -i ret=1
     local -ar arg_specs=(
-        '*--env[Map a variable to a saved secret. Repeat as needed.]:NAME=entry:'
+        '*--env[Map a variable to a saved secret. Repeat as needed.]:NAME=entry:{__key_custom_complete ---completion run -- --env "${current_word_index}" "$(__key_cursor_index_in_current_word)"}'
         '*:command:'
         '(-h --help)'{-h,--help}'[Show help information.]'
     )
