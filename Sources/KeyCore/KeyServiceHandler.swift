@@ -775,6 +775,21 @@ public final class KeyServiceHandler {
             case let .get(name, allowStale):
                 let value = try readValue(name: name, allowStale: allowStale)
                 return .success(try renderValue(for: value.type, decryptedValue: value.plaintext))
+            case let .readForRun(names):
+                guard let vaultReader else {
+                    throw AppError.operationRefused(
+                        "Running a command requires a device-enrolled vault. Check migration with '\(KeyProductIdentity.currentProcess.cliExecutableName) migrate --check'."
+                    )
+                }
+                do {
+                    let values = try vaultReader.readForRun(RunEntries(names))
+                    return KeyServiceResponse(exitCode: EXIT_SUCCESS, value: nil, errorMessage: nil, runValues: values)
+                } catch VaultUXServiceError.catchUpContentConflict {
+                    return .failure(
+                        "Resolve the competing vault changes before running a command. See '\(KeyProductIdentity.currentProcess.cliExecutableName) conflict list'.",
+                        code: .contentConflict
+                    )
+                }
             case let .getTOTPSecret(name, allowStale):
                 let value = try readValue(name: name, allowStale: allowStale)
                 guard value.type == .totp else {
@@ -1800,7 +1815,7 @@ private func revocationFailure(
     _ error: V3DeviceWrappedVaultUnlockRuntimeError
 ) -> KeyServiceResponse {
     switch error {
-    case .locked:
+    case .locked, .authenticationCancelled:
         .failure(error.localizedDescription, code: .authenticationFailed)
     case .temporaryUnavailable, .checkpointChanged:
         .failure(error.localizedDescription, code: .vaultIncomplete)

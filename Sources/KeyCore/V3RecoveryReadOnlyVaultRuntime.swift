@@ -184,9 +184,8 @@ struct V3RecoveryReadOnlyVaultRuntime: VaultReadServicing, VaultReadPolicyServic
 func translatingV3RecoveryRuntimeErrors<T>(_ operation: () throws -> T) throws -> T {
   do { return try operation() } catch let error as V3RecoveryVaultUnlockError {
     switch error {
-    case .locked:
-      throw AppError.authFailed(
-        "The vault session was locked or authentication was cancelled. Unlock it to continue.")
+    case .authenticationCancelled: throw AppError.macAuthenticationIncomplete
+    case .locked: throw AppError.authFailed("The vault is locked. Unlock it to continue.")
     case .temporaryUnavailable, .checkpointChanged: throw VaultUXServiceError.vaultIncomplete
     case .deviceRevoked: throw VaultUXServiceError.deviceRevoked
     case .identityUnavailable:
@@ -228,6 +227,6 @@ func translatingV3RecoveryRuntimeErrors<T>(_ operation: () throws -> T) throws -
     case .invalidDevice: throw VaultUXServiceError.recoveryRequired
     }
   } catch V3EnrollmentDeviceIdentityStoreError.authenticationCancelled {
-    throw AppError.authFailed("Authentication was cancelled. No automatic retry was attempted.")
+    throw AppError.macAuthenticationIncomplete
   }
 }

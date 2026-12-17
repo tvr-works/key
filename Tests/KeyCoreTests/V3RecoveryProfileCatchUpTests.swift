@@ -298,6 +298,7 @@ struct V3RecoveryProfileCatchUpTests {
     .catchUp(.authenticationCancelled, .authenticationFailed),
     .catchUp(.deviceRevoked, .recoveryRequired),
     .unlock(.locked, .authenticationFailed),
+    .unlock(.authenticationCancelled, .authenticationFailed),
     .unlock(.temporaryUnavailable, .vaultIncomplete),
     .unlock(.deviceIdentityUnavailable, .recoveryRequired),
   ])
@@ -315,6 +316,15 @@ struct V3RecoveryProfileCatchUpTests {
       vaultReader: runtime, vaultMutator: runtime, vaultSession: runtime)
     #expect(handler.handle(.get(name: "account/密碼")).errorCode == failure.expectedCode)
     #expect(handler.handle(.unlock).errorCode == failure.expectedCode)
+    let run = handler.handle(.readForRun(names: ["account/密碼"]))
+    #expect(run.errorCode == failure.expectedCode && run.runValues == nil)
+    switch failure {
+    case .catchUp(.authenticationCancelled, _), .unlock(.authenticationCancelled, _):
+      #expect(run.exitCode == 7 && run.errorMessage == "Mac authentication was cancelled or couldn't finish.")
+    case .unlock(.locked, _):
+      #expect(run.exitCode == 7 && run.errorMessage == "The vault is locked. Unlock it to continue.")
+    default: break
+    }
   }
 
   enum PreparationFailure: Sendable {

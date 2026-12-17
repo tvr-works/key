@@ -83,6 +83,9 @@ struct V3ProfiledVaultRuntime: V3ProfiledVaultServicing {
   }
 
   func unlock() throws { try selected().unlock() }
+  func readForRun(_ entries: RunEntries) throws -> [String] {
+    try selected().readForRun(entries)
+  }
   func read(name: String, allowStale: Bool) throws -> VaultReadValue {
     try selected(allowStale: allowStale).read(name: name, allowStale: allowStale)
   }

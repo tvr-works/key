@@ -16,6 +16,12 @@ public enum AppError: Error, LocalizedError, Equatable {
     case service(String)
     case operationRefused(String)
 
+    // Key groups a dismissed Mac prompt, failed verification and unavailable
+    // interaction together here. A locked or expired session is distinct.
+    static let macAuthenticationIncomplete = AppError.authFailed(
+        "Mac authentication was cancelled or couldn't finish."
+    )
+
     static let legacyICloudKeyCreationUnsupported = AppError.operationRefused(
         "Cannot create or replace an iCloud Keychain key for an older vault: macOS does not support syncing keys with Key's required approval protection. Existing synchronized keys can still be read and migrated. For a vault that opens on this Mac, run `\(KeyProductIdentity.currentProcess.cliExecutableName) migrate --check` to prepare for migration. After migration, sync the vault folder to share it with another Mac."
     )

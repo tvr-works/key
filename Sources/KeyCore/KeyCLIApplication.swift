@@ -26,10 +26,14 @@ public final class KeyCLIApplication {
         self.currentDirectory = currentDirectory
     }
 
+    /// A successful `run` subcommand replaces this process with the requested executable.
     @discardableResult
     public func run(arguments: [String]) -> Int32 {
         do {
             return try execute(CLIParser.parse(arguments: arguments))
+        } catch let error as CommandLaunchError {
+            io.writeStderr("\(error.message)\n")
+            return error.exitCode
         } catch let error as AppError {
             io.writeStderr("\(error.localizedDescription)\n")
             return error.exitCode.rawValue
@@ -99,6 +103,18 @@ public final class KeyCLIApplication {
         case .list:
             response = try transport.send(.list)
             return try handle(response, for: command)
+        case let .run(environment, arguments):
+            let executable = try RunExecutable(arguments: arguments)
+            response = try transport.send(.readForRun(names: environment.map(\.entry)))
+            guard response.exitCode == EXIT_SUCCESS else {
+                return try handle(response, for: command)
+            }
+            guard let values = response.runValues, values.count == environment.count,
+                  response.errorMessage == nil, response.errorCode == nil, response.value == nil,
+                  !values.contains(where: { $0.utf8.contains(0) }) else {
+                throw AppError.service("Key Agent returned an invalid response. The command did not start.")
+            }
+            try executable.launch(mappings: environment, values: values)
         case let .get(name, allowStale):
             response = try transport.send(
                 .get(name: name, allowStale: allowStale)
@@ -167,7 +183,7 @@ public final class KeyCLIApplication {
             }
         case .status, .conflict, .recoveryReview, .recoveryRegistration, .recoveryRotation, .recoveryRecipientRemoval:
             break
-        case .copy, .copyTOTPSecret, .add, .edit, .duplicate,
+        case .run, .copy, .copyTOTPSecret, .add, .edit, .duplicate,
             .rename, .remove:
             break
         }

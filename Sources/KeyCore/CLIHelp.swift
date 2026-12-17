@@ -4,6 +4,14 @@ enum CLIHelp {
     static let recoveryGuideURL = "https://github.com/tvr-works/key/blob/main/docs/recovery-user-guide.md"
     static let troubleshootingURL = "https://github.com/tvr-works/key/blob/main/docs/troubleshooting.md"
 
+    static let run = """
+    \(KeyProductIdentity.currentProcess.cliExecutableName) run --env API_KEY=app/api -- npm run dev
+
+    Use saved entry names, never secret values. Only regular secrets in a device-enrolled vault are supported.
+
+    Run only trusted commands. The command and its children can read and share the values, even after you lock the vault.
+    """
+
     static let recovery = """
     Recover a vault using its encrypted files and a previously registered hardware key.
 

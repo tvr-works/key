@@ -25,7 +25,7 @@ struct UserFacingHelpTests {
     }
 
     @Test(arguments: [
-        "init", "share", "config", "migrate", "status", "conflict", "get", "copy",
+        "init", "share", "config", "migrate", "status", "conflict", "get", "copy", "run",
         "add", "edit", "duplicate", "rename", "remove", "unlock", "lock", "list", "version",
         "config get", "config set", "config list",
         "conflict list", "conflict show", "conflict get", "conflict copy", "conflict resolve",

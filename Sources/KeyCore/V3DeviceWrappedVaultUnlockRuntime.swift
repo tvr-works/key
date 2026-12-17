@@ -7,6 +7,7 @@ enum V3DeviceWrappedVaultUnlockRuntimeError:
     LocalizedError
 {
     case locked
+    case authenticationCancelled
     case temporaryUnavailable
     case checkpointChanged
     case recoveryRequired
@@ -17,6 +18,8 @@ enum V3DeviceWrappedVaultUnlockRuntimeError:
 
     var errorDescription: String? {
         switch self {
+        case .authenticationCancelled:
+            AppError.macAuthenticationIncomplete.localizedDescription
         case .locked:
             "The vault is locked. Unlock it to continue."
         case .temporaryUnavailable:
@@ -139,6 +142,25 @@ final class V3DeviceWrappedVaultUnlockRuntime:
         defer { unlockLock.unlock() }
 
         return try authenticatedCheckpointLocked(reason: reason)
+    }
+
+    /// Bind a batch to the session that authenticated its checkpoint. Release
+    /// the lock during file reads so another client can still lock the vault.
+    func withAuthenticatedReadSession<Result>(
+        reason: String,
+        _ read: (V3DeviceWrappedTrustedCheckpoint) throws -> Result
+    ) throws -> Result {
+        let (trusted, ticket) = try unlockLock.withLock {
+            let trusted = try authenticatedCheckpointLocked(reason: reason)
+            return (trusted, session.beginAuthentication())
+        }
+        let result = try read(trusted)
+        do {
+            try session.requireCurrent(ticket)
+        } catch {
+            throw V3DeviceWrappedVaultUnlockRuntimeError.locked
+        }
+        return result
     }
 
     func withCatchUpSession<Result>(
@@ -317,7 +339,7 @@ final class V3DeviceWrappedVaultUnlockRuntime:
             }
             identity = loaded
         } catch V3EnrollmentDeviceIdentityStoreError.authenticationCancelled {
-            throw V3DeviceWrappedVaultUnlockRuntimeError.locked
+            throw V3DeviceWrappedVaultUnlockRuntimeError.authenticationCancelled
         } catch let error as V3DeviceWrappedVaultUnlockRuntimeError {
             throw error
         } catch {
@@ -457,7 +479,7 @@ final class V3DeviceWrappedVaultUnlockRuntime:
                 ? .legacyAlphaProfile
                 : .upgradeRequired
         case .authenticationCancelled:
-            return .locked
+            return .authenticationCancelled
         case .invalidManifest:
             if let alpha = try? V3ManifestAuthenticator().parse(manifestData),
                alpha.content.manifest.vaultID == vaultID

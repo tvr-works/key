@@ -48,6 +48,15 @@ public enum ShareCommand: Equatable, Sendable {
     )
 }
 
+public struct RunMapping: Equatable, Sendable {
+    public let variable: String
+    public let entry: String
+
+    static func isValidVariable(_ name: String) -> Bool {
+        name.wholeMatch(of: /[A-Za-z_][A-Za-z0-9_]*/) != nil
+    }
+}
+
 public enum Command: Equatable {
     case help(text: String)
     case version(json: Bool)
@@ -65,6 +74,7 @@ public enum Command: Equatable {
     case recoveryRecipientRemoval(recipientID: String)
     case unlock
     case lock
+    case run(environment: [RunMapping], arguments: [String])
     case get(name: String, allowStale: Bool)
     case copy(name: String, allowStale: Bool)
     case getTOTPSecret(name: String, allowStale: Bool)

@@ -37,6 +37,7 @@ struct XPCSecurityPolicyTests {
         .setVaultDirectory(path: "/tmp/vault"),
         .setKeychainMode(.local),
         .get(name: "entry"),
+        .readForRun(names: ["first", "second"]),
         .getTOTPSecret(name: "entry", allowStale: false),
         .addManual(name: "entry", secret: "secret", type: .secret),
         .editManual(name: "entry", secret: "secret", type: .secret),
@@ -44,6 +45,19 @@ struct XPCSecurityPolicyTests {
         .moveEntry(source: "source", destination: "destination", force: false),
         .removeEntry(name: "entry")
     ]
+
+    @Test
+    func runUsesOneReadRequestAndPreservesValueBoundaries() throws {
+        let request = KeyServiceRequest.readForRun(names: ["app/key", "app/db", "app/key"])
+        let data = try JSONEncoder().encode(request)
+        #expect(try JSONDecoder().decode(KeyServiceRequest.self, from: data) == request)
+        #expect(request.responseTimeoutSeconds == 120)
+        #expect(!request.requiresHelperShutdownAfterSuccess)
+        let response = KeyServiceResponse(exitCode: 0, value: nil, errorMessage: nil,
+                                          runValues: [" \r\n", "=cafe\u{301}", " \r\n"])
+        let reply = try JSONEncoder().encode(response)
+        #expect(try JSONDecoder().decode(KeyServiceResponse.self, from: reply) == response)
+    }
 
     @Test
     func fullCLIRoleAuthorizesEveryRequest() {

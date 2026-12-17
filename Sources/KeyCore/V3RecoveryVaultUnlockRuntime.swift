@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum V3RecoveryVaultUnlockError: Error, Equatable {
-  case locked, temporaryUnavailable, recoveryRequired, checkpointChanged
+  case locked, authenticationCancelled, temporaryUnavailable, recoveryRequired, checkpointChanged
   case mutationPending, identityUnavailable, deviceRevoked, unsupportedProfile
 }
 
@@ -239,8 +239,9 @@ final class V3RecoveryVaultUnlockRuntime: @unchecked Sendable {
         session.invalidate()
         switch error {
         case let error as V3RecoveryVaultUnlockError: throw error
-        case V3EnrollmentDeviceIdentityStoreError.authenticationCancelled,
-          is V3DeviceWrappedVaultKeySessionError:
+        case V3EnrollmentDeviceIdentityStoreError.authenticationCancelled:
+          throw V3RecoveryVaultUnlockError.authenticationCancelled
+        case is V3DeviceWrappedVaultKeySessionError:
           throw V3RecoveryVaultUnlockError.locked
         case V3RecoveryManifestError.unsupportedProfileVersion:
           throw V3RecoveryVaultUnlockError.unsupportedProfile

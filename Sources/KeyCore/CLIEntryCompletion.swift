@@ -7,23 +7,40 @@ enum CLIEntryCompletion {
     static var entries: CompletionKind { kind(includeFolders: false) }
     static var paths: CompletionKind { kind(includeFolders: true) }
 
+    static var runMapping: CompletionKind {
+        .custom { words, index, prefix in
+            guard words.indices.contains(index), !words.prefix(index).contains("--"),
+                  let separator = prefix.firstIndex(of: "=") else { return [] }
+            let variable = String(prefix[..<separator])
+            guard RunMapping.isValidVariable(variable) else { return [] }
+            let names = suggestions(configStore: KeyConfigStore(productIdentity: .currentProcess),
+                                    includeFolders: false, regularSecretsOnly: true)
+            return shellCandidates(names.map { "\(variable)=\($0)" })
+        }
+    }
+
     private static func kind(includeFolders: Bool) -> CompletionKind {
         .custom { _, _, _ in
             let names = suggestions(
                 configStore: KeyConfigStore(productIdentity: .currentProcess),
                 includeFolders: includeFolders
             )
-            // zsh's _describe interprets a colon as a description separator.
-            return CompletionShell.requesting == .zsh
-                ? names.map {
-                    $0.replacingOccurrences(of: "\\", with: "\\\\")
-                        .replacingOccurrences(of: ":", with: "\\:")
-                }
-                : names
+            return shellCandidates(names)
         }
     }
 
-    static func suggestions(configStore: KeyConfigStore, includeFolders: Bool) -> [String] {
+    private static func shellCandidates(_ names: [String]) -> [String] {
+        // zsh's _describe interprets a colon as a description separator.
+        guard CompletionShell.requesting == .zsh else { return names }
+        return names.map {
+            $0.replacingOccurrences(of: "\\", with: "\\\\")
+                .replacingOccurrences(of: ":", with: "\\:")
+        }
+    }
+
+    static func suggestions(
+        configStore: KeyConfigStore, includeFolders: Bool, regularSecretsOnly: Bool = false
+    ) -> [String] {
         do {
             // Unlike load(), selection reading does not open the provider's
             // vault folder. A temporarily unavailable sync folder must not
@@ -31,8 +48,11 @@ enum CLIEntryCompletion {
             let selection = try configStore.configuredVaultRuntimeSelection()
             let names: [String]
             if let vaultID = selection.vaultID {
-                names = try cachedNames(configStore: configStore, vaultID: vaultID).filter(isValidV3EntryName)
+                names = try cachedEntries(configStore: configStore, vaultID: vaultID)
+                    .filter { !regularSecretsOnly || $0.type == .secret }
+                    .map(\.name).filter(isValidV3EntryName)
             } else {
+                guard !regularSecretsOnly else { return [] }
                 // Older vaults name entries directly in their filesystem.
                 _ = try VaultRootDirectoryHandle(opening: selection.rootURL)
                 let store = EntryStore(rootURL: selection.rootURL)
@@ -60,7 +80,7 @@ enum CLIEntryCompletion {
         }
     }
 
-    private static func cachedNames(configStore: KeyConfigStore, vaultID: String) throws -> [String] {
+    private static func cachedEntries(configStore: KeyConfigStore, vaultID: String) throws -> [V3ManifestEntry] {
         guard isValidV3UUID(vaultID) else { return [] }
         let directory = configStore.initializationConfigFileURL
             .deletingLastPathComponent()
@@ -77,12 +97,12 @@ enum CLIEntryCompletion {
         // Reuse the supported format parsers; do not duplicate their schemas
         // in shell scripts. Parsing is deliberately not authentication.
         if let envelope = try? V3DeviceWrappedManifestEnvelopeCodec().parse(data) {
-            return envelope.body.vaultID == vaultID ? envelope.body.entries.map(\.name) : []
+            return envelope.body.vaultID == vaultID ? envelope.body.entries : []
         }
         if let envelope = try? V3RecoveryManifestCodec().parseEnvelope(data) {
-            return envelope.body.fields.vaultID == vaultID ? envelope.body.fields.entries.map(\.name) : []
+            return envelope.body.fields.vaultID == vaultID ? envelope.body.fields.entries : []
         }
         let envelope = try V3ManifestAuthenticator().parse(data)
-        return envelope.content.manifest.vaultID == vaultID ? envelope.content.manifest.entries.map(\.name) : []
+        return envelope.content.manifest.vaultID == vaultID ? envelope.content.manifest.entries : []
     }
 }

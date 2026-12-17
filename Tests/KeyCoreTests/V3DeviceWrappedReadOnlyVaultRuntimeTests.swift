@@ -14,6 +14,35 @@ struct V3DeviceWrappedReadOnlyVaultRuntimeTests {
     private static let vaultKey = Data(0 ..< 32)
 
     @Test
+    func runReadsOneVerifiedCheckpointAndRefusesAChangedCheckpoint() throws {
+        let fixture = try Self.fixture()
+        let entries = try RunEntries(["mail/personal", "mail/personal"])
+        #expect(try fixture.runtime.readForRun(entries) == Array(repeating: "correct horse battery staple", count: 2))
+        #expect(fixture.source.entryReadCount == 1)
+        fixture.source.onEntryRead = {
+            fixture.checkpointStore.checkpoint = try! V3ManifestCheckpoint(
+                vaultID: Self.vaultID, envelopeDigest: Data(repeating: 0xA5, count: 32))
+        }
+        #expect(throws: VaultUXServiceError.vaultIncomplete) {
+            try fixture.runtime.readForRun(entries)
+        }
+    }
+
+    @Test
+    func runCannotContinueUnderANewSessionForTheSameVault() throws {
+        let fixture = try Self.fixture()
+        fixture.source.onEntryRead = { [unlock = fixture.unlockRuntime] in
+            unlock.lock()
+            _ = try? unlock.unlock(reason: "Simulate a separate client unlocking the same vault")
+        }
+        defer { fixture.source.onEntryRead = nil }
+        #expect(throws: V3DeviceWrappedVaultUnlockRuntimeError.locked) {
+            try fixture.runtime.readForRun(RunEntries(["mail/personal"]))
+        }
+        #expect(fixture.identity.unwrapCount == 2)
+    }
+
+    @Test
     func firstReadUnlocksAndLaterReadsReuseOnlyTheMemorySession() throws {
         let fixture = try Self.fixture()
 

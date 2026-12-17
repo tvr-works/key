@@ -77,7 +77,7 @@ private struct KeyArguments: ParsableCommand {
         groupedSubcommands: [
             CommandGroup(name: "Get started", subcommands: [Init.self, Share.self]),
             CommandGroup(name: "Work with secrets", subcommands: [
-                Add.self, Edit.self, Get.self, Copy.self, List.self,
+                Add.self, Edit.self, Get.self, Copy.self, Run.self, List.self,
                 Duplicate.self, Rename.self, Remove.self
             ]),
             CommandGroup(name: "Check and manage your vault", subcommands: [
@@ -157,6 +157,31 @@ private struct KeyArguments: ParsableCommand {
                 ? .getTOTPSecret(name: entry.name, allowStale: entry.allowStale)
                 : .get(name: entry.name, allowStale: entry.allowStale)
         }
+    }
+
+    struct Run: CLIRequest {
+        static let configuration = CommandConfiguration(
+            commandName: "run", abstract: "Run a command with secrets in its environment.",
+            usage: "\(KeyProductIdentity.currentProcess.cliExecutableName) run --env NAME=entry ... -- <command> [args ...]",
+            discussion: CLIHelp.run
+        )
+        @Option(name: .long, help: ArgumentHelp("Map a variable to a saved secret. Repeat as needed.", valueName: "NAME=entry"),
+                completion: CLIEntryCompletion.runMapping, transform: parseRunMapping)
+        var env: [RunMapping]
+        @Argument(parsing: .postTerminator, help: ArgumentHelp("The command and its arguments after --.", valueName: "command"))
+        var arguments: [String] = []
+
+        mutating func validate() throws {
+            guard let executable = arguments.first, !executable.isEmpty else {
+                throw ValidationError("Put -- before the command to run.")
+            }
+            var variables = Set<String>()
+            for mapping in env where !variables.insert(mapping.variable).inserted {
+                throw ValidationError("Specify \(mapping.variable) only once.")
+            }
+        }
+
+        var command: Command { .run(environment: env, arguments: arguments) }
     }
 
     struct Copy: CLIRequest {
@@ -725,6 +750,21 @@ private func validateDirectory(_ path: String) throws {
     guard !path.isEmpty, !path.utf8.contains(0) else {
         throw ValidationError("Provide one nonempty directory path without NUL characters.")
     }
+}
+
+private func parseRunMapping(_ input: String) throws -> RunMapping {
+    guard let separator = input.unicodeScalars.firstIndex(of: "=") else {
+        throw ValidationError("Use --env NAME=entry, for example --env API_KEY=app/api.")
+    }
+    let variable = String(input.unicodeScalars[..<separator])
+    let entry = String(input.unicodeScalars[input.unicodeScalars.index(after: separator)...])
+    guard RunMapping.isValidVariable(variable) else {
+        throw ValidationError("Use letters A-Z or a-z, digits and underscores. Start with a letter or underscore.")
+    }
+    guard let name = try? normalizedV3EntryName(entry) else {
+        throw ValidationError("Use a saved entry name after \(variable)=, for example app/api.")
+    }
+    return RunMapping(variable: variable, entry: name)
 }
 
 private func parseResolution(_ argument: String) throws -> VaultConflictResolution {

@@ -10,6 +10,78 @@ struct V3RecoveryVaultRuntimeTests {
   private typealias Epochs = V3RecoveryCatchUpTestSupport
   private typealias Core = V3RecoveryRegistrationTestSupport
 
+  @Test func runReportsInterruptedMacApprovalWithoutLaunchingOrRetrying() throws {
+    let f = try Fixture(cold: true)
+    defer { f.disk.disk.remove() }
+    f.loader.onLoad = { throw V3EnrollmentDeviceIdentityStoreError.authenticationCancelled }
+    let runtime = f.runtime()
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    let response = handler.handle(.readForRun(names: ["fixture/secret"]))
+    #expect(response.errorCode == .authenticationFailed && response.exitCode == 7)
+    #expect(response.errorMessage == "Mac authentication was cancelled or couldn't finish.")
+    #expect(response.runValues == nil && response.value == nil)
+    #expect(f.loader.loads == 1 && !f.disk.session.hasResidentKey)
+  }
+
+  @Test func runReadsAllSecretsTogetherOrReturnsNoValues() throws {
+    let f = try Fixture(cold: true)
+    defer { f.disk.disk.remove() }
+    let runtime = f.runtime()
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    try f.owner.perform(.addEntry) { scope in
+      try runtime.add(
+        name: "local/new", secret: "second\n", type: .secret, operationID: scope.operationID)
+    }
+    runtime.lock()
+    let before = f.owner.calls.value
+    let reply = handler.handle(.readForRun(names: ["local/new", "fixture/secret", "local/new"]))
+    #expect(reply.runValues == ["second\n", "Software fixture secret e\u{301}\r\n", "second\n"])
+    #expect(reply.exitCode == 0 && reply.value == nil)
+    #expect(f.owner.calls.value == before + 1)
+    for invalid in ["fixture/totp", "missing", "../invalid"] {
+      let failed = handler.handle(.readForRun(names: ["local/new", invalid]))
+      #expect(failed.exitCode != 0 && failed.runValues == nil && failed.value == nil)
+      #expect(failed.errorMessage?.contains("second\n") == false)
+    }
+  }
+
+  @Test func runPassesEncryptedFixtureValuesThroughTheWireFormatToARealCommand() async throws {
+    let result = try await #require(
+      processExitsWith: .success, observing: [\.standardOutputContent, \.standardErrorContent]
+    ) {
+      let f = try Fixture(cold: true)
+      let runtime = f.runtime()
+      let handler = KeyServiceHandler(
+        keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+        mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+        vaultSession: runtime, configuredVaultID: Core.vaultID)
+      let transport = MemoryTransport { request in
+        defer { f.disk.disk.remove() }
+        let decoded = try JSONDecoder().decode(KeyServiceRequest.self, from: JSONEncoder().encode(request))
+        let response = handler.handle(decoded)
+        return try JSONDecoder().decode(KeyServiceResponse.self, from: JSONEncoder().encode(response))
+      }
+      let app = KeyCLIApplication(transport: transport, io: SystemIO(), clipboard: MemoryClipboard())
+      // Swift Testing 6.3.1 leaves its opening marker on an empty stream after exec.
+      // Require exactly the child's output so any stderr from Key still fails the test.
+      let script = #"""
+      printf '%s' "$VALUE"
+      printf 'child stderr' >&2
+      """#
+      exit(app.run(arguments: [
+        "run", "--env", "VALUE=fixture/secret", "--", "/bin/sh", "-c", script
+      ]))
+    }
+    #expect(result.standardOutputContent == Array("Software fixture secret e\u{301}\r\n".utf8))
+    #expect(result.standardErrorContent == Array("child stderr".utf8))
+  }
+
   @Test func helperReadsSetupSecretThroughEncryptedRecoveryRuntime() throws {
     let f = try Fixture(cold: true)
     defer { f.disk.disk.remove() }
@@ -161,6 +233,13 @@ struct V3RecoveryVaultRuntimeTests {
     #expect(throws: VaultUXServiceError.catchUpContentConflict) {
       try runtime.read(name: "fixture/secret", allowStale: false)
     }
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    let refused = handler.handle(.readForRun(names: ["fixture/secret"]))
+    #expect(refused.errorCode == .contentConflict && refused.runValues == nil)
+    #expect(refused.errorMessage?.contains("--allow-stale") == false)
     #expect(try runtime.status().health == .contentConflicted)
     let stale = try runtime.read(name: "fixture/secret", allowStale: true)
     #expect(stale.plaintext == "Software fixture secret e\u{301}\r\n")

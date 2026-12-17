@@ -68,6 +68,26 @@ The [hardware recovery guide](docs/recovery-user-guide.md) explains how to regis
 
 If a command cannot continue, see [troubleshooting](docs/troubleshooting.md) for missing files, blocked vault history and interrupted operations.
 
+## Run a command with secrets (unreleased)
+
+This example starts a development server with two secrets from a device-enrolled vault.
+
+```sh
+key run --env DATABASE_URL=app/database --env API_KEY=app/api -- npm run dev
+```
+
+In `--env API_KEY=app/api`, `API_KEY` is the environment variable your application expects, and `app/api` is the entry in your vault.
+
+Repeat `--env` for each variable. Use each variable name once. In zsh, press Tab after `NAME=` to complete the entry name. Everything after `--` belongs to the command, including `--help`.
+
+Key uses your normal Mac authentication session to read all entries from one verified vault state. Cancellation or a failed read stops the launch. Only regular secrets work. Authenticators, values containing a null byte and `--allow-stale` are unsupported.
+
+The command inherits your working directory, terminal and environment. Mapped values override existing variables for that command without changing your shell or writing an `.env` file.
+
+**Run only commands and project scripts you trust.** Avoid directories where others can replace the command. Key checks for changes during approval, but macOS still opens the command by path when it starts.
+
+The command and its child processes can read, log or share the values. Locking Key or changing an entry cannot take back a value already passed to an app. Restart the app to pick up changes.
+
 ## How access works
 
 When a command first needs protected key material, macOS asks you to confirm your presence using Touch ID, Apple Watch approval, or your Mac password, depending on your hardware and settings. macOS enforces this requirement on access to the protected keys themselves. Apple explains the available [macOS authentication methods](https://developer.apple.com/documentation/LocalAuthentication/LAPolicy/deviceOwnerAuthentication) and how to [enable Apple Watch approval](https://support.apple.com/en-us/102442).
@@ -320,7 +340,7 @@ Do not repoint one product at another product's live vault. If the default direc
 
 `key help` shows an overview. Use `key help init`, `key help share`, or `key <command> --help` for options, safety notes, and examples. Nested commands have their own help, such as `key share join --help` or `key help share join`; `-h` also works. Storage-format numbers remain available in `key status --verbose` and JSON diagnostics; they describe vault compatibility, not the app version.
 
-Options can appear before or after positional arguments. Use `--` before a name or path that begins with a dash. Help takes precedence over other arguments and never starts a vault operation, even when the rest of the command is incomplete or invalid. Invalid operational commands still fail with the existing usage exit code; their error wording and usage layout now come from Swift Argument Parser. Supply `--name` exactly once and `--vault-dir` at most once where supported. Secrets still belong at the hidden prompt or on standard input, never in command arguments.
+Options can appear before or after positional arguments. Use `--` before a name or path that begins with a dash. Key's help flags take precedence over other Key arguments and never start a vault operation. After the `--` in `key run`, flags go to the launched command instead. Invalid operational commands still fail with the existing usage exit code; their error wording and usage layout now come from Swift Argument Parser. Supply `--name` exactly once and `--vault-dir` at most once where supported. Secrets still belong at the hidden prompt or on standard input, never in command arguments.
 
 Help paragraphs and descriptions wrap to the terminal width, or the `COLUMNS` override, between 40 and 80 columns. Output defaults to 80 columns when no width is available. Usage lines and long tokens stay intact and may be wider; narrower terminals may wrap them further.
 
@@ -332,6 +352,7 @@ key lock                                  Lock the vault on this Mac
 
 key get <name> [--allow-stale]            Print a secret or current TOTP code
 key copy <name> [--allow-stale]           Copy a secret or current TOTP code
+key run --env NAME=entry … -- <command>   Run with selected secrets (unreleased)
 key get --totp-secret <name>              Print an authenticator setup secret (0.4)
 key copy --totp-secret <name>             Copy an authenticator setup secret (0.4)
 key add [--totp-secret] <name>            Add a secret from stdin or a secure prompt
@@ -371,12 +392,14 @@ key version [--json]                      Print the CLI version
 key help                                  Show the command overview
 ```
 
+For `key run`, supply an executable name or path. Key uses your original `PATH` to find it. Shell aliases and functions are unavailable. Key returns 127 if it cannot find the command and 126 if it cannot start it. Once launched, the command supplies the exit status.
+
 ## macOS integration
 
 Key is intentionally macOS-specific and requires macOS 14 or later for the device-enrolled Secure Enclave and CryptoKit HPKE profile. The installed product has three signed components:
 
 1. `Key.app` registers the helper and shows installation diagnostics.
-2. The `key` CLI handles command parsing, terminal I/O, and clipboard writes.
+2. The `key` CLI handles command parsing, terminal I/O, clipboard writes and command launches.
 3. Key Agent owns Keychain and Secure Enclave access, encryption, authenticated storage operations, and the short-lived in-memory session.
 
 The CLI talks to the on-demand helper over an authenticated XPC Mach service. `launchd` starts it when needed, and the helper exits after its idle window. The CLI does not directly access protected vault-key material.

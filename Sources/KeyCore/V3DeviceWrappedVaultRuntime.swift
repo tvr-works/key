@@ -93,6 +93,13 @@ struct V3DeviceWrappedVaultRuntime:
         }
     }
 
+    func readForRun(_ entries: RunEntries) throws -> [String] {
+        try translatingUnlockErrors {
+            try requireCaughtUp()
+            return try runtime.readForRun(entries)
+        }
+    }
+
     func read(
         name: String,
         allowStale: Bool
@@ -342,7 +349,7 @@ struct V3DeviceWrappedVaultRuntime:
         for error: V3DeviceWrappedVaultUnlockRuntimeError
     ) -> any Error {
         switch error {
-        case .locked:
+        case .locked, .authenticationCancelled:
             AppError.authFailed(error.localizedDescription)
         case .temporaryUnavailable, .checkpointChanged:
             VaultUXServiceError.vaultIncomplete
