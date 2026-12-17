@@ -349,7 +349,7 @@ struct V3DeviceWrappedVaultRuntime:
         for error: V3DeviceWrappedVaultUnlockRuntimeError
     ) -> any Error {
         switch error {
-        case .locked:
+        case .locked, .authenticationCancelled:
             AppError.authFailed(error.localizedDescription)
         case .temporaryUnavailable, .checkpointChanged:
             VaultUXServiceError.vaultIncomplete

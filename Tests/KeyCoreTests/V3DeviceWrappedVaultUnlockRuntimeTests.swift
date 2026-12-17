@@ -416,7 +416,7 @@ struct V3DeviceWrappedVaultUnlockRuntimeTests {
         )
 
         #expect(
-            throws: V3DeviceWrappedVaultUnlockRuntimeError.locked
+            throws: V3DeviceWrappedVaultUnlockRuntimeError.authenticationCancelled
         ) {
             try runtime.unlock(reason: "Unlock the vault")
         }

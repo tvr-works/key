@@ -126,7 +126,7 @@ struct V3RecoveryVaultUnlockRuntimeTests {
     case 1: f.loader.identity = try Core.Owner()
     default: f.loader.error = V3EnrollmentDeviceIdentityStoreError.authenticationCancelled
     }
-    #expect(throws: variant == 2 ? V3RecoveryVaultUnlockError.locked : .identityUnavailable) {
+    #expect(throws: variant == 2 ? V3RecoveryVaultUnlockError.authenticationCancelled : .identityUnavailable) {
       try f.runtime().unlock(reason: "Software identity refusal")
     }
     #expect(f.loader.loads == 1 && f.disk.core.owner.unwraps == 0 && !f.session.hasResidentKey)
@@ -267,7 +267,7 @@ struct V3RecoveryVaultUnlockRuntimeTests {
       if cancelled { throw V3EnrollmentDeviceIdentityStoreError.authenticationCancelled }
       throw Core.FixtureError.cancelled
     }
-    #expect(throws: cancelled ? V3RecoveryVaultUnlockError.locked : .recoveryRequired) {
+    #expect(throws: cancelled ? V3RecoveryVaultUnlockError.authenticationCancelled : .recoveryRequired) {
       try f.runtime().unlock(reason: "Software private operation failure")
     }
     #expect(f.disk.core.owner.unwraps == 1 && !f.session.hasResidentKey && f.cache.stores == 0)

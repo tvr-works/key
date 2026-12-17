@@ -16,7 +16,7 @@ enum V3DeviceWrappedCatchUpError: Error, Equatable, LocalizedError {
         case .checkpointChanged:
             "The trusted vault checkpoint changed during catch-up. Retry the operation."
         case .authenticationCancelled:
-            "Device authentication was cancelled during vault catch-up."
+            AppError.macAuthenticationIncomplete.localizedDescription
         case .deviceRevoked:
             "This Mac has been revoked and cannot open the next vault-key epoch."
         case .upgradeRequired:

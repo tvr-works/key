@@ -111,15 +111,13 @@ struct V3DeviceWrappedVaultRuntimeTests {
         }
     }
 
-    @Test
-    func mapsCancelledUserPresenceToAuthenticationFailure() throws {
-        let runtime = makeRuntime(failure: .locked)
-        do {
-            try runtime.unlock()
-            Issue.record("Expected cancelled authentication to stay locked.")
-        } catch let error as AppError {
-            #expect(error.serviceErrorCode == .authenticationFailed)
-        }
+    @Test(arguments: [V3DeviceWrappedVaultUnlockRuntimeError.locked, .authenticationCancelled])
+    func distinguishesLockedSessionsFromInterruptedMacApproval(failure: V3DeviceWrappedVaultUnlockRuntimeError) {
+        let runtime = makeRuntime(failure: failure)
+        let expected = failure == .locked
+            ? "The vault is locked. Unlock it to continue."
+            : "Mac authentication was cancelled or couldn't finish."
+        #expect(throws: AppError.authFailed(expected)) { try runtime.unlock() }
     }
 
     @Test

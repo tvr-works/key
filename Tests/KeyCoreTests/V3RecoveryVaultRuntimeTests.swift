@@ -10,6 +10,22 @@ struct V3RecoveryVaultRuntimeTests {
   private typealias Epochs = V3RecoveryCatchUpTestSupport
   private typealias Core = V3RecoveryRegistrationTestSupport
 
+  @Test func runReportsInterruptedMacApprovalWithoutLaunchingOrRetrying() throws {
+    let f = try Fixture(cold: true)
+    defer { f.disk.disk.remove() }
+    f.loader.onLoad = { throw V3EnrollmentDeviceIdentityStoreError.authenticationCancelled }
+    let runtime = f.runtime()
+    let handler = KeyServiceHandler(
+      keyStore: MemoryVaultKeyStore(), entryStore: EntryStore(rootURL: f.disk.disk.root),
+      mutationOwner: f.owner, vaultUXService: runtime, vaultReader: runtime,
+      vaultSession: runtime, configuredVaultID: Core.vaultID)
+    let response = handler.handle(.readForRun(names: ["fixture/secret"]))
+    #expect(response.errorCode == .authenticationFailed && response.exitCode == 7)
+    #expect(response.errorMessage == "Mac authentication was cancelled or couldn't finish.")
+    #expect(response.runValues == nil && response.value == nil)
+    #expect(f.loader.loads == 1 && !f.disk.session.hasResidentKey)
+  }
+
   @Test func runReadsAllSecretsTogetherOrReturnsNoValues() throws {
     let f = try Fixture(cold: true)
     defer { f.disk.disk.remove() }

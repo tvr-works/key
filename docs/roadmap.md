@@ -33,6 +33,8 @@ The separate `codex/key-run` branch adds [`key run --env NAME=entry -- command`]
 
 On December 17, 2026, a development-signed Preview build of `81ee4f1` passed a live test on the Mac mini with a fresh disposable vault. The bundled CLI and helper passed two secrets through a single authenticated request. The command received the exact multiline value, repeated mappings, inherited and overridden variables, literal arguments and working directory. Its child inherited the values and the CLI preserved exit status 37. A second launch reused the session and read standard input. A missing entry, an authenticator and cancelled Mac approval each prevented launch with empty stdout. Cancellation returned exit code 7 and described the vault as locked without mentioning cancellation. The test ended with the vault locked and the helper stopped.
 
+Follow-up software tests distinguish interrupted Mac authentication from a locked session for vaults with and without hardware recovery. The CLI now reports “Mac authentication was cancelled or couldn't finish.” Both cases retain exit code 7 and prevent launch. The signed test above predates the wording change.
+
 ## Legacy retirement: 0.5 notice, 1.0 cutoff
 
 0.5 announces the 1.0 cutoff while preserving existing legacy operations. At 1.0, remove legacy vaults from normal operation and ordinary configuration choices, and retain explicit migration. There is no separate read-only release between these stages.

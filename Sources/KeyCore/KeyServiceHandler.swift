@@ -1815,7 +1815,7 @@ private func revocationFailure(
     _ error: V3DeviceWrappedVaultUnlockRuntimeError
 ) -> KeyServiceResponse {
     switch error {
-    case .locked:
+    case .locked, .authenticationCancelled:
         .failure(error.localizedDescription, code: .authenticationFailed)
     case .temporaryUnavailable, .checkpointChanged:
         .failure(error.localizedDescription, code: .vaultIncomplete)
