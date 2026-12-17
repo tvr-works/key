@@ -6,7 +6,7 @@ Key is a secret manager for macOS, used from your terminal. It combines familiar
 
 ## Quick start
 
-[Stable 0.4.1](https://github.com/tvr-works/key/releases/tag/v0.4.1) includes explicit setup, device enrollment, hardware recovery, authenticator setup-secret export and Tab completion. See the [roadmap](docs/roadmap.md) for planned work.
+Check `key version` to see what you have installed. [Key 0.5.0](docs/release.md#050) adds [`key run`](#run-a-command-with-secrets) and [simplifies vault settings](#configuration-cleanup). See the [latest Stable release](https://github.com/tvr-works/key/releases/latest) for the published version.
 
 After [installing and opening Key](#install-stable), create a new vault in an empty or missing directory:
 
@@ -22,7 +22,7 @@ Add a secret from a secure prompt:
 key add github/personal
 ```
 
-Or pipe a value without placing it in the command-line arguments:
+Key has no built-in password generator. You can pipe a generated value into `key add` or `key edit` without putting it in the command arguments.
 
 ```sh
 openssl rand -base64 32 | key add github/personal
@@ -48,7 +48,7 @@ key copy github/mfa
 
 Use `key copy --totp-secret github/mfa` to move an authenticator to another app, or `key get --totp-secret github/mfa` to print its setup secret. Ordinary `get` and `copy` return the current one-time code. Anyone with the setup secret can generate future codes. Setup-secret reads use the same authenticated vault session as password reads; they do not request fresh approval while that session remains unlocked.
 
-The older `--totp` spelling on `add` and `edit` still works in 0.4.1 and prints a deprecation warning to stderr. Its removal is planned for the next configuration cleanup release; use `--totp-secret` in scripts now. Full `otpauth://` URLs are not accepted yet; provide only their `secret` value. Key intentionally has no built-in password generator, so any generator that writes to stdout can feed `key add` or `key edit`.
+If you used `--totp` with `add` or `edit`, update your scripts to use `--totp-secret` before upgrading to 0.5.0. Key accepts the Base32 secret only. For an `otpauth://` URL, use the value of its `secret` parameter.
 
 Starting with 0.4.1, Tab completes commands, options, and saved entry names. For current-format vaults, suggestions use names last seen on this Mac without asking for authentication. Changes from another Mac appear after Key next opens the vault. Reading or copying an entry still uses the normal authentication and verification checks.
 
@@ -68,9 +68,9 @@ The [hardware recovery guide](docs/recovery-user-guide.md) explains how to regis
 
 If a command cannot continue, see [troubleshooting](docs/troubleshooting.md) for missing files, blocked vault history and interrupted operations.
 
-## Run a command with secrets (unreleased)
+## Run a command with secrets
 
-This example starts a development server with two secrets from a device-enrolled vault.
+In Key 0.5.0 or later, start a development server with two secrets from a device-enrolled vault.
 
 ```sh
 key run --env DATABASE_URL=app/database --env API_KEY=app/api -- npm run dev
@@ -118,7 +118,7 @@ Install Stable for ordinary use. Key Stable and Key Preview are separate install
 
 | Channel | Current release | App and CLI | Homebrew cask | Purpose |
 |---|---|---|---|---|
-| Stable | `0.4.1` | `Key.app`, `key` | `key` | Ordinary use |
+| Stable | [Latest Stable](https://github.com/tvr-works/key/releases/latest) | `Key.app`, `key` | `key` | Ordinary use |
 | Preview | `0.3.0-beta.1` | `Key Preview.app`, `key-preview` | `key@beta` | Isolated prerelease testing |
 
 Preview uses its own configuration, vault selection, and Keychain credentials.
@@ -211,13 +211,13 @@ If initialization is interrupted, leave the destination and the local `v3-init-a
 
 Keep at least two Macs enrolled so one can add a replacement if the other is lost. Init does not add catastrophe recovery or require a YubiKey. Existing older vaults and their migration path remain supported. Let Key manage the vault ID and compatibility fields; do not remove them manually.
 
-### Configuration cleanup (unreleased)
+### Configuration cleanup
 
-The next release saves device-enrolled vault settings as `vault_dir` and a managed `vault_id`. It removes the obsolete `keychain_mode` field during a successful config save, after preserving the exact original. Init, enrollment and recovery create the shorter file directly. Installing an update or reading settings does not rewrite an existing config.
+Starting with 0.5.0, Key saves only `vault_dir` and a managed `vault_id` for device-enrolled vaults. Installing the update or reading settings leaves your config untouched. When you next save settings, Key preserves the original file before removing `keychain_mode`. New setup, enrollment and recovery write the shorter file directly.
 
 Retained copies live at `~/Library/Application Support/Key/legacy-configs/<vault-id>/<digest>.toml`, or under `Key Preview` for Preview. They preserve the original folder, local/iCloud choice and extra settings. Key adds no vault secrets to them, but keep the copies private. They help inspect retained legacy data; they cannot recover later vault contents. Recovery still needs the complete encrypted vault plus an enrolled Mac or a registered recovery key. Key does not delete the copies automatically.
 
-`key config get keychain-mode` will refuse for device-enrolled vaults, with empty stdout and an explanation on stderr. The setting remains available for legacy vaults. The deprecated `--totp` alias will also be removed; use `--totp-secret` on add, edit, get and copy. Legacy vault reads and writes remain supported in 0.5. Normal legacy operations will end at 1.0, with explicit migration retained for users upgrading from older releases.
+In 0.5.0, `key config get keychain-mode` exits with an error for device-enrolled vaults. It prints the explanation to stderr and leaves stdout empty. Legacy vaults keep that setting and support reads and writes until 1.0. You’ll still be able to migrate them explicitly in 1.0.
 
 If saving config fails, keep the config and retained copies and run `key config list` before retrying. A failed reply does not prove the save was never published. Missing or damaged config copies never trigger a different vault selection or key creation. See the [roadmap](docs/roadmap.md) for scope and release gates.
 
@@ -352,7 +352,7 @@ key lock                                  Lock the vault on this Mac
 
 key get <name> [--allow-stale]            Print a secret or current TOTP code
 key copy <name> [--allow-stale]           Copy a secret or current TOTP code
-key run --env NAME=entry … -- <command>   Run with selected secrets (unreleased)
+key run --env NAME=entry … -- <command>   Run with selected secrets (0.5)
 key get --totp-secret <name>              Print an authenticator setup secret (0.4)
 key copy --totp-secret <name>             Copy an authenticator setup secret (0.4)
 key add [--totp-secret] <name>            Add a secret from stdin or a secure prompt

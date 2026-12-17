@@ -1,6 +1,6 @@
 # Config simplification compatibility design
 
-Status on November 12, 2026: `CFG-801`, explicit init, directory-based joining and hardware recovery have shipped. Stable is 0.4.1. `CFG-802` is implemented locally on `codex/maintenance-cleanup` and remains unreleased, pending CI and release qualification. The [roadmap](roadmap.md) owns release scope and records the wider cleanup audit. Earlier implementation and qualification notes below preserve their original context; they are not outstanding 0.3.0 release gates.
+The shorter configuration format (`CFG-802`) merged in [PR #99](https://github.com/tvr-works/key/pull/99) for 0.5.0. The [roadmap](roadmap.md) records release scope and qualification. Earlier notes below describe their original milestones.
 
 ## Pre-change behavior and ownership
 
@@ -32,7 +32,7 @@ Introduce one internal active-authority value: v2 carries `KeychainMode`; v3 car
 
 Retain legacy mode for the codec and migration boundary, not v3 cryptography. Keep current emitted file bytes and source-mode values on ordinary writes, including migrated `icloud` selections. Preserve the helper's conservative mode-change check as a separate compatibility-field comparison. An explicit authority model is not permission to weaken existing guards.
 
-Shipped CLI contract through 0.4.1 (superseded by the unreleased CFG-802 behavior below):
+CLI behavior through 0.4.1, before CFG-802:
 
 - `config list` reads one snapshot. V2 retains `vault-dir` and `keychain-mode`. V3 lists `vault-dir` only; help explains that enrollment supplies authority.
 - Explicit `config get keychain-mode` retains raw `local` or `icloud` stdout during deprecation for script compatibility. For v3, stderr explains that this is retained legacy metadata, not the active key-storage model.
@@ -109,7 +109,7 @@ After an interrupted acceptance, the same folder and exact ceremony can retry th
 
 ## CFG-802: shorter v3 file with a bounded legacy path
 
-Design and local implementation, November 11, 2026. Working release target: 0.5.0. This section describes the unreleased code, not behavior installed by the published 0.4.1 package.
+This section describes the 0.5.0 behavior. The 0.4.1 package still writes the longer configuration.
 
 ### File and CLI behavior
 
