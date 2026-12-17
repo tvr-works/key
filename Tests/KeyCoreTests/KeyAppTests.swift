@@ -85,6 +85,43 @@ struct KeyCLIApplicationTests {
         #expect(!errors.contains("plaintext") && !errors.contains("partial") && !errors.contains("first"))
     }
 
+    enum CommandChange: CaseIterable { case replace, edit, redirect, remove }
+
+    @Test(arguments: CommandChange.allCases)
+    func runRefusesAChangedExecutableAfterReadingEntries(_ change: CommandChange) throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("tool")
+        let link = root.appendingPathComponent("alias")
+        // Invalid executable formats prevent a regression from replacing the test process.
+        try Data("original".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.path)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+        let transport = MemoryTransport { _ in
+            switch change {
+            case .replace:
+                try Data("replaced".utf8).write(to: file, options: .atomic)
+            case .edit:
+                try Data("edited in place".utf8).write(to: file)
+            case .redirect:
+                let other = root.appendingPathComponent("other")
+                try FileManager.default.copyItem(at: file, to: other)
+                try FileManager.default.removeItem(at: link)
+                try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
+            case .remove:
+                try FileManager.default.removeItem(at: file)
+            }
+            return KeyServiceResponse(exitCode: 0, value: nil, errorMessage: nil, runValues: ["fixture-value"])
+        }
+        let io = MemoryIO(stdinIsTTY: false)
+        let app = KeyCLIApplication(transport: transport, io: io, clipboard: MemoryClipboard())
+        #expect(app.run(arguments: ["run", "--env", "A=one", "--", link.path]) == 126)
+        #expect(transport.requests == [.readForRun(names: ["one"])])
+        #expect(io.stderr == "The command changed or became unavailable. Check it before trying again.\n")
+        #expect(io.stdout.isEmpty)
+    }
+
     @Test
     func runChecksCommandBeforeReadingSecretsAndReportsLaunchFailure() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -84,7 +84,9 @@ Key uses your normal Mac authentication session to read all entries from one ver
 
 The command inherits your working directory, terminal and environment. Mapped values override existing variables for that command without changing your shell or writing an `.env` file.
 
-**Run only commands and project scripts you trust.** They and their child processes can read, log or share the values. Locking Key or changing an entry cannot take back a value already passed to an app. Restart the app to pick up changes.
+**Run only commands and project scripts you trust.** Avoid directories where others can replace the command. Key checks for changes during approval, but macOS still opens the command by path when it starts.
+
+The command and its child processes can read, log or share the values. Locking Key or changing an entry cannot take back a value already passed to an app. Restart the app to pick up changes.
 
 ## How access works
 

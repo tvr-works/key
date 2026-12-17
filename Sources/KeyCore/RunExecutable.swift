@@ -6,11 +6,17 @@ struct CommandLaunchError: Error {
     let exitCode: Int32
 }
 
-/// Resolve against the caller's PATH before authentication. Supplying PATH to
-/// the command cannot change which initial executable receives the secrets.
-struct RunExecutable {
+/// Resolve against the caller's PATH before authentication. Keep the file open
+/// across the vault read so a replacement cannot reuse its file identifier.
+final class RunExecutable {
     private let path: String
     private let arguments: [String]
+    private let descriptor: Int32
+    private let original: stat
+
+    private static let changed = CommandLaunchError(
+        message: "The command changed or became unavailable. Check it before trying again.", exitCode: 126
+    )
 
     init(arguments: [String]) throws {
         guard let program = arguments.first, !program.isEmpty,
@@ -32,6 +38,17 @@ struct RunExecutable {
                 inaccessible = true
                 continue
             }
+            let fd = open(candidate, O_EXEC | O_CLOEXEC | O_NONBLOCK | O_NOCTTY)
+            guard fd >= 0 else {
+                throw CommandLaunchError(message: "Cannot open '\(program)' for execution.", exitCode: 126)
+            }
+            var opened = stat()
+            guard fstat(fd, &opened) == 0, Self.matches(info, opened) else {
+                close(fd)
+                throw Self.changed
+            }
+            descriptor = fd
+            original = opened
             path = candidate
             return
         }
@@ -39,6 +56,14 @@ struct RunExecutable {
             throw CommandLaunchError(message: "Cannot execute '\(program)'. Check its permissions.", exitCode: 126)
         }
         throw CommandLaunchError(message: "Command not found: \(program)", exitCode: 127)
+    }
+
+    deinit { close(descriptor) }
+
+    private static func matches(_ lhs: stat, _ rhs: stat) -> Bool {
+        lhs.st_dev == rhs.st_dev && lhs.st_ino == rhs.st_ino && lhs.st_size == rhs.st_size
+            && lhs.st_mtimespec.tv_sec == rhs.st_mtimespec.tv_sec && lhs.st_mtimespec.tv_nsec == rhs.st_mtimespec.tv_nsec
+            && lhs.st_ctimespec.tv_sec == rhs.st_ctimespec.tv_sec && lhs.st_ctimespec.tv_nsec == rhs.st_ctimespec.tv_nsec
     }
 
     /// Replace the CLI, keeping the terminal, process group, working directory
@@ -51,6 +76,10 @@ struct RunExecutable {
         let assignments = environment.map { "\($0.key)=\($0.value)" }
         try withCStringArray(arguments) { argv in
             try withCStringArray(assignments) { envp in
+                // Detect changes during approval. macOS execve still looks up the
+                // path, so the command and its enclosing directories must be trusted.
+                var current = stat()
+                guard stat(path, &current) == 0, Self.matches(original, current) else { throw Self.changed }
                 execve(path, argv, envp)
                 let code = errno
                 if code == E2BIG {
